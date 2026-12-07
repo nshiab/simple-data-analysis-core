@@ -1,5 +1,6 @@
 import { test, expect } from "vite-plus/test";
 import { ok as assert } from "node:assert/strict";
+import { version } from "@duckdb/node-api";
 import { assertThrows } from "../../helpers/assertions.ts";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -31,7 +32,6 @@ test("should preserve every repeated-value match across scorers, thresholds and 
       queries.push(query);
       return original(query, ...args);
     };
-    await sdb.customQuery("INSTALL rapidfuzz FROM community; LOAD rapidfuzz");
     const q = quoteIdentifier;
     for (const method of [
       "ratio",
@@ -50,11 +50,6 @@ test("should preserve every repeated-value match across scorers, thresholds and 
             threshold,
             { decimals: 2, prefilterPrefixLength: prefix },
           );
-          await sdb.customQuery(`CREATE OR REPLACE TABLE expected AS
-            SELECT l.*, r.*${
-              similarityColumn ? `, ${scoreExpression} AS ${q(similarityColumn)}` : ""
-            }
-            FROM ${q(left.name)} l LEFT JOIN ${q(right.name)} r ON ${condition}`);
           const output = await left
             .fuzzyJoin(right, leftColumn, rightColumn, threshold, {
               method,
@@ -63,6 +58,11 @@ test("should preserve every repeated-value match across scorers, thresholds and 
               outputTable: "joined",
             })
             .run();
+          await sdb.customQuery(`CREATE OR REPLACE TABLE expected AS
+            SELECT l.*, r.*${
+              similarityColumn ? `, ${scoreExpression} AS ${q(similarityColumn)}` : ""
+            }
+            FROM ${q(left.name)} l LEFT JOIN ${q(right.name)} r ON ${condition}`);
           expect(
             (
               await sdb.connection!.runAndReadAll(`
@@ -328,6 +328,27 @@ test("should restrict comparisons with prefilterPrefixLength", async () => {
   ]);
 
   await sdb.close();
+});
+
+test("should score accented text using the RapidFuzz build for the runtime", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const usesCommunityBuild = version().startsWith("v1.");
+    if (!usesCommunityBuild) {
+      await sdb.customQuery("SET allow_extension_repositories = 'hosts_only'");
+    }
+    const left = sdb.newTable().loadArray([{ label: "café" }]);
+    const right = sdb.newTable().loadArray([{ candidate: "cafe" }]);
+    const result = await left
+      .fuzzyJoin(right, "label", "candidate", 0, { similarityColumn: "score" })
+      .getData();
+
+    expect(result).toStrictEqual([
+      { label: "café", candidate: "cafe", score: usesCommunityBuild ? 66.67 : 75 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should store result in a new table when outputTable is a string", async () => {

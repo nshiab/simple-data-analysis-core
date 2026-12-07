@@ -88,7 +88,7 @@ function writeDataQuery(
       rmSync(file);
     }
     const database = quoteIdentifier("my_database");
-    return `ATTACH '${cleanedFile}' AS ${database};
+    return `ATTACH '${cleanedFile}' AS ${database} (STORAGE_VERSION 'latest');
 COPY FROM DATABASE ${quoteIdentifier("memory")} TO ${database};
 CREATE OR REPLACE TABLE ${database}.${quoteIdentifier(
       table,

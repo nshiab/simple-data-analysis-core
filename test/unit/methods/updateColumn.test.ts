@@ -111,7 +111,7 @@ for (const materializeBetweenUpdates of [false, true]) {
           "details",
           `CASE WHEN details IS NULL THEN NULL ELSE json_merge_patch(details, '{"active":true}') END`,
         ],
-        ["embedding", "list_transform(embedding, x -> x * 2)"],
+        ["embedding", "list_transform(embedding, lambda x : x * 2)"],
         ["geom", "ST_Point(ST_X(geom) + 1, ST_Y(geom))"],
       ]) {
         table.updateColumn(column, expression);

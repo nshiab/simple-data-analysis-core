@@ -1,6 +1,6 @@
 import { test, expect } from "vite-plus/test";
 import { assertRejects } from "../../helpers/assertions.ts";
-import { DuckDBInstance } from "@duckdb/node-api";
+import { DuckDBInstance, version } from "@duckdb/node-api";
 
 import buildVectorNeighbors from "../../../src/helpers/buildVectorNeighbors.ts";
 
@@ -22,13 +22,7 @@ for (const search of ["exact", "hnsw"] as const) {
           (0,[0,0]::DOUBLE[2]),(1,[0,0]::DOUBLE[2]),
           (2,[1,0]::DOUBLE[2]),(3,[-1,0]::DOUBLE[2]),
           (4,[0,2]::DOUBLE[2])) t(vertex,vec)`);
-      await buildVectorNeighbors(
-        connection,
-        { count: 5, dimensions: 2, neighborCount: 3 },
-        { metric: "euclidean", search, includeSelf: true },
-        names,
-      );
-      expect(
+      const readFirstRowNeighbors = async () =>
         (
           await connection.runAndReadAll(
             `SELECT source,target,rank,distance FROM ${names.neighbors}
@@ -36,8 +30,14 @@ for (const search of ["exact", "hnsw"] as const) {
           )
         )
           .getRowsJS()
-          .map((row) => row.map(Number)),
-      ).toStrictEqual([
+          .map((row) => row.map(Number));
+      await buildVectorNeighbors(
+        connection,
+        { count: 5, dimensions: 2, neighborCount: 3 },
+        { metric: "euclidean", search, includeSelf: true },
+        names,
+      );
+      expect(await readFirstRowNeighbors()).toStrictEqual([
         [0, 0, 0, 0],
         [0, 1, 1, 0],
         [0, 2, 2, 1],
@@ -49,19 +49,30 @@ for (const search of ["exact", "hnsw"] as const) {
         { metric: "euclidean", search, includeSelf: false },
         names,
       );
-      expect(
-        (
-          await connection.runAndReadAll(
-            `SELECT source,target,rank,distance FROM ${names.neighbors}
-            WHERE source=0 ORDER BY rank`,
-          )
-        )
-          .getRowsJS()
-          .map((row) => row.map(Number)),
-      ).toStrictEqual([
-        [0, 1, 0, 0],
-        [0, 2, 1, 1],
-      ]);
+      const closest = await readFirstRowNeighbors();
+      expect(closest).toHaveLength(2);
+      expect(closest[0]).toStrictEqual([0, 1, 0, 0]);
+      if (search === "exact") {
+        expect(closest[1]).toStrictEqual([0, 2, 1, 1]);
+      } else {
+        // HNSW can return either point at a tied cutoff. When both are
+        // returned as candidates, the final ranking breaks the tie by id.
+        expect([
+          [0, 2, 1, 1],
+          [0, 3, 1, 1],
+        ]).toContainEqual(closest[1]);
+        await buildVectorNeighbors(
+          connection,
+          { count: 5, dimensions: 2, neighborCount: 3 },
+          { metric: "euclidean", search, includeSelf: false },
+          names,
+        );
+        expect(await readFirstRowNeighbors()).toStrictEqual([
+          [0, 1, 0, 0],
+          [0, 2, 1, 1],
+          [0, 3, 2, 1],
+        ]);
+      }
     } finally {
       connection.closeSync();
       db.closeSync();
@@ -230,6 +241,12 @@ test("HNSW supports all-row self-inclusive neighborhoods and restores settings",
     await connection.run(`SET disabled_optimizers='filter_pushdown';
       CREATE TEMP TABLE ${names.rows} AS SELECT * FROM
       (VALUES (0,[0]::DOUBLE[1]),(1,[2]::DOUBLE[1])) t(vertex,vec)`);
+    const settingsUpdates: string[] = [];
+    const run = connection.run.bind(connection);
+    connection.run = (sql, ...args) => {
+      if (sql.startsWith("SET disabled_optimizers=")) settingsUpdates.push(sql);
+      return run(sql, ...args);
+    };
     await buildVectorNeighbors(
       connection,
       { count: 2, dimensions: 1, neighborCount: 2 },
@@ -254,6 +271,7 @@ test("HNSW supports all-row self-inclusive neighborhoods and restores settings",
         await connection.runAndReadAll("SELECT current_setting('disabled_optimizers')")
       ).getRowsJS()[0][0],
     ).toStrictEqual("filter_pushdown");
+    expect(settingsUpdates).toHaveLength(version().startsWith("v1.") ? 2 : 0);
   } finally {
     connection.closeSync();
     db.closeSync();

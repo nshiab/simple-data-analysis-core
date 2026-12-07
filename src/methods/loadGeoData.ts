@@ -66,12 +66,15 @@ async function executeLoadGeoData(
       }),
     );
   } else {
+    const isLocalZip =
+      /\.zip$/i.test(file) && !file.startsWith("/vsizip/") && !/^[a-z][\w+.-]*:\/\//i.test(file);
+    const source = isLocalZip ? `/vsizip/${file}` : file;
     await queryDB(
       simpleTable,
       `${spatialSetup}${file.toLowerCase().includes("http") ? " INSTALL https; LOAD https;" : ""}
       CREATE OR REPLACE TABLE ${quoteIdentifier(
         simpleTable.name,
-      )} AS SELECT ${selectColumns} FROM ST_Read(${parseValue(file)})${conditions};`,
+      )} AS SELECT ${selectColumns} FROM ST_Read(${parseValue(source)})${conditions};`,
       mergeOptions(simpleTable, {
         table: simpleTable.name,
         method: "loadGeoData()",

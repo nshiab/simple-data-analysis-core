@@ -11,6 +11,47 @@ import {
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import withDbFiles from "../../helpers/withDbFiles.ts";
+import parseValue from "../../../src/helpers/parseValue.ts";
+
+test("new persistent databases and DuckDB exports use the latest storage format", async () => {
+  await withDbFiles(async ({ directory, db }) => {
+    const sources = db();
+    const reference = join(directory, "reference.db");
+    const working = join(directory, "working.db");
+    const snapshot = join(directory, "snapshot.db");
+    const tableFile = join(directory, "table.db");
+    const storageVersion =
+      "SELECT tags['storage_version'] AS version FROM duckdb_databases() WHERE database_name = current_database();";
+
+    await sources.customQuery(
+      `ATTACH ${parseValue(reference)} AS latest_reference (STORAGE_VERSION 'latest');`,
+    );
+    const expected = await sources.customQuery(
+      "SELECT tags['storage_version'] AS version FROM duckdb_databases() WHERE database_name = 'latest_reference';",
+      { returnData: true },
+    );
+    expect(typeof expected?.[0]?.version).toBe("string");
+    await sources.customQuery("DETACH latest_reference;");
+
+    const persistent = db({ file: working });
+    await persistent
+      .newTable("data")
+      .loadArray([{ id: 1 }])
+      .run();
+    await persistent.close();
+    const table = sources.newTable("data").loadArray([{ id: 1 }]);
+    await sources.writeDB(snapshot);
+    await table.writeData(tableFile);
+
+    for (const file of [working, snapshot, tableFile]) {
+      const reopened = db({ file, readOnly: true });
+      expect(await reopened.customQuery(storageVersion, { returnData: true })).toStrictEqual(
+        expected,
+      );
+      expect(await (await reopened.getTable("data")).getData()).toStrictEqual([{ id: 1 }]);
+    }
+  });
+});
 
 test("writeDB exports queued work and types without changing the working file", async () => {
   await withDbFiles(async ({ directory, db }) => {

@@ -5,10 +5,15 @@ import runQuery from "../../../src/helpers/runQuery.ts";
 
 test("runQuery omits the bindings argument when there are no values", async () => {
   const argumentCounts: number[] = [];
+  let closedResults = 0;
   const connection = {
     run: (...args: unknown[]) => {
       argumentCounts.push(args.length);
-      return Promise.resolve({});
+      return Promise.resolve({
+        closeSync: () => {
+          closedResults++;
+        },
+      });
     },
   } as unknown as DuckDBConnection;
   const options = {
@@ -28,4 +33,5 @@ test("runQuery omits the bindings argument when there are no values", async () =
   });
 
   expect(argumentCounts).toStrictEqual([1, 2]);
+  expect(closedResults).toStrictEqual(2);
 });

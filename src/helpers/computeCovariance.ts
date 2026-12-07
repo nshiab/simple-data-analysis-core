@@ -102,28 +102,32 @@ export default async function computeCovariance(
       GROUP BY a.feature, b.feature`,
   );
   let values = 0;
-  while (true) {
-    const chunk = await result.fetchChunk();
-    if (!chunk || chunk.rowCount === 0) break;
-    const rows = new Int32Array(chunk.rowCount);
-    const columns = new Int32Array(chunk.rowCount);
-    const entries = new Float64Array(chunk.rowCount);
-    chunk.visitColumnValues(0, (value, row) => (rows[row] = Number(value)));
-    chunk.visitColumnValues(1, (value, row) => (columns[row] = Number(value)));
-    chunk.visitColumnValues(2, (value, row) => (entries[row] = Number(value)));
-    for (let i = 0; i < chunk.rowCount; i++) {
-      const row = rows[i];
-      const column = columns[i];
-      // Restore units using the larger magnitude first to avoid prematurely
-      // underflowing a finite cross-covariance between very different units.
-      const value =
-        entries[i] *
-        Math.max(magnitudes[row], magnitudes[column]) *
-        Math.min(magnitudes[row], magnitudes[column]);
-      covariance[row * dimensions + column] = value;
-      covariance[column * dimensions + row] = value;
-      values++;
+  try {
+    while (true) {
+      const chunk = await result.fetchChunk();
+      if (!chunk || chunk.rowCount === 0) break;
+      const rows = new Int32Array(chunk.rowCount);
+      const columns = new Int32Array(chunk.rowCount);
+      const entries = new Float64Array(chunk.rowCount);
+      chunk.visitColumnValues(0, (value, row) => (rows[row] = Number(value)));
+      chunk.visitColumnValues(1, (value, row) => (columns[row] = Number(value)));
+      chunk.visitColumnValues(2, (value, row) => (entries[row] = Number(value)));
+      for (let i = 0; i < chunk.rowCount; i++) {
+        const row = rows[i];
+        const column = columns[i];
+        // Restore units using the larger magnitude first to avoid prematurely
+        // underflowing a finite cross-covariance between very different units.
+        const value =
+          entries[i] *
+          Math.max(magnitudes[row], magnitudes[column]) *
+          Math.min(magnitudes[row], magnitudes[column]);
+        covariance[row * dimensions + column] = value;
+        covariance[column * dimensions + row] = value;
+        values++;
+      }
     }
+  } finally {
+    result.closeSync();
   }
   if (values !== (dimensions * (dimensions + 1)) / 2) {
     throw new Error("Covariance aggregation returned an incomplete matrix.");

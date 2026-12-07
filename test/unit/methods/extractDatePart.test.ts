@@ -2,6 +2,7 @@ import { test, expect } from "vite-plus/test";
 import { assertRejects, assertThrows } from "../../helpers/assertions.ts";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
+import SDAError from "../../../src/class/SDAError.ts";
 
 test("should extract a single date part into a column with the part name", async () => {
   const sdb = new SimpleDB();
@@ -181,17 +182,19 @@ test("should support applicable parts and nulls for every documented temporal ty
 
 test("should reject a date part that does not apply to a time column", async () => {
   const sdb = new SimpleDB();
-  const table = sdb.newTable();
-  table.loadArray([{ clockTime: "13:14:15" }]);
-  table.convert({ clockTime: "time" });
-  table.extractDatePart("clockTime", "year");
+  try {
+    const table = sdb.newTable();
+    table.loadArray([{ clockTime: "13:14:15" }]);
+    table.convert({ clockTime: "time" });
+    table.extractDatePart("clockTime", "year");
 
-  await assertRejects(
-    () => table.run(),
-    Error,
-    "No function matches the given name and argument types 'year(TIME)'",
-  );
-  await sdb.close();
+    const error = await assertRejects(() => table.run(), SDAError);
+    expect(error.method).toBe("extractDatePart()");
+    expect(error.message).toMatch(/\byear\b/i);
+    expect(error.message).toMatch(/\btime\b/i);
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should extract components from date and time columns", async () => {

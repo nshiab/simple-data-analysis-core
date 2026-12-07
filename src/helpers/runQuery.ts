@@ -109,9 +109,10 @@ export default async function runQuery(
   const values = options.values ?? [];
   try {
     await observeQuery(connection, query, values, options);
-    if (returnData) {
-      const result =
-        values.length === 0 ? await connection.run(query) : await connection.run(query, values);
+    const result =
+      values.length === 0 ? await connection.run(query) : await connection.run(query, values);
+    try {
+      if (!returnData) return null;
       const columnNames = result.deduplicatedColumnNames();
       const columnTypes = result.columnTypes();
       if (
@@ -160,13 +161,8 @@ export default async function runQuery(
         }
       }
       return rows;
-    } else {
-      if (values.length === 0) {
-        await connection.run(query);
-      } else {
-        await connection.run(query, values);
-      }
-      return null;
+    } finally {
+      result.closeSync();
     }
   } catch (error) {
     throw new SDAError({

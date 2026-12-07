@@ -214,7 +214,7 @@ export default async function prepareNumericFeatures(
       }
       vectorExpression =
         vectorType!.elementType === "BIGNUM"
-          ? `list_transform(${quotedColumn}, value -> ${castToDouble(
+          ? `list_transform(${quotedColumn}, lambda value : ${castToDouble(
               "value",
               "BIGNUM",
             )})::DOUBLE[${dimensions}]`
@@ -326,7 +326,7 @@ async function rejectInvalidVectorRows(
   }
   if (validation.rejectNonFinite) {
     checks.push(
-      `(${vector} IS NOT NULL AND COALESCE(NOT list_bool_and(list_transform(${vector}, value -> value IS NULL OR COALESCE(isfinite(${castToDouble(
+      `(${vector} IS NOT NULL AND COALESCE(NOT list_bool_and(list_transform(${vector}, lambda value : value IS NULL OR COALESCE(isfinite(${castToDouble(
         "value",
         elementType,
         true,

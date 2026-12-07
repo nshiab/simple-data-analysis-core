@@ -1,4 +1,5 @@
-import type { DuckDBConnection } from "@duckdb/node-api";
+import { type DuckDBConnection, version } from "@duckdb/node-api";
+import parseValue from "./parseValue.ts";
 import readScalarNumber from "./readScalarNumber.ts";
 import vectorDistanceExpression from "./vectorDistanceExpression.ts";
 import stabilizeCosineVectors from "./stabilizeCosineVectors.ts";
@@ -38,7 +39,8 @@ type NeighborOptions = {
  *
  * `neighborCount` is the number of rows produced per source. When `includeSelf`
  * is true, the source is rank 0 and consumes one of those rows. Otherwise all
- * rows are other points. Ranks are zero-based and ties use target id order.
+ * rows are other points. Ranks are zero-based and ties among retrieved
+ * candidates use target id order.
  * Input rows have unique contiguous `vertex` ids from 0 through count-1 and
  * validated, non-null, fixed-size DOUBLE `vec` values. Cosine preparation may
  * rescale this private vec column, preserving direction.
@@ -163,7 +165,7 @@ async function buildHnswCandidates(
   // cosine. Computing differences avoids FLOAT dot-product cancellation for
   // near-collinear vectors; final metric distances still use source DOUBLEs.
   const searchVector = cosineAsL2
-    ? "list_transform(vec,x -> x/sqrt(array_inner_product(vec,vec)))"
+    ? "list_transform(vec, lambda x : x/sqrt(array_inner_product(vec,vec)))"
     : "vec";
   const previousThreads = Number(
     (await connection.runAndReadAll("SELECT current_setting('threads')")).getRowsJS()[0][0],
@@ -183,15 +185,28 @@ async function buildHnswCandidates(
       await connection.run(`SET threads=${previousThreads}`);
     }
   }
-  const previous = (
-    await connection.runAndReadAll("SELECT current_setting('disabled_optimizers')")
-  ).getRowsJS()[0][0];
-  if (typeof previous !== "string") throw new Error("Expected disabled_optimizers to be a string.");
-  const disabled = [
-    ...new Set([...previous.split(",").filter(Boolean), "top_n_window_elimination"]),
-  ].join(",");
+  let previousOptimizers: string | undefined;
   try {
-    await connection.run(`SET disabled_optimizers='${disabled.replaceAll("'", "''")}'`);
+    // DuckDB 1.5 needs the window plan for VSS to recognize this join. On
+    // DuckDB 2.0, disabling the optimizer prevents the indexed join instead.
+    if (version().startsWith("v1.")) {
+      const settingsResult = await connection.runAndReadAll(
+        "SELECT current_setting('disabled_optimizers')",
+      );
+      try {
+        const previous = settingsResult.getRowsJS()[0]?.[0];
+        if (typeof previous !== "string") {
+          throw new Error("Expected disabled_optimizers to be a string.");
+        }
+        previousOptimizers = previous;
+      } finally {
+        settingsResult.closeSync();
+      }
+      const disabled = [
+        ...new Set([...previousOptimizers.split(",").filter(Boolean), "top_n_window_elimination"]),
+      ].join(",");
+      (await connection.run(`SET disabled_optimizers=${parseValue(disabled)}`)).closeSync();
+    }
     // Preserve UMAP's established candidate budget when self is included.
     // Excluding self needs one extra result because HNSW normally returns it.
     const candidateCount =
@@ -210,10 +225,15 @@ async function buildHnswCandidates(
     const candidates = `SELECT q.source,q.target,${exactDistance} AS distance
       FROM (${query}) q JOIN ${names.rows} a ON q.source=a.vertex
       JOIN ${names.rows} b ON q.target=b.vertex WHERE q.source != q.target`;
-    const plan = JSON.stringify(
-      (await connection.runAndReadAll(`EXPLAIN ${candidates}`)).getRowsJS(),
-    );
-    if (!plan.includes("HNSW_INDEX_JOIN")) {
+    const explanation = await connection.runAndReadAll(`EXPLAIN (FORMAT JSON) ${candidates}`);
+    let usesIndex: boolean;
+    try {
+      const plan = explanation.getRowsJS()[0]?.[1];
+      usesIndex = typeof plan === "string" && hasHnswIndexJoin(JSON.parse(plan));
+    } finally {
+      explanation.closeSync();
+    }
+    if (!usesIndex) {
       if (count <= 1000) {
         return await buildExactCandidates(connection, input, names, exactDistance, otherCount);
       }
@@ -221,8 +241,25 @@ async function buildHnswCandidates(
     }
     await connection.run(`INSERT INTO ${names.candidates} ${candidates}`);
   } finally {
-    await connection.run(`SET disabled_optimizers='${previous.replaceAll("'", "''")}'`);
+    if (previousOptimizers !== undefined) {
+      (
+        await connection.run(`SET disabled_optimizers=${parseValue(previousOptimizers)}`)
+      ).closeSync();
+    }
   }
+}
+
+function hasHnswIndexJoin(nodes: unknown): boolean {
+  return (
+    Array.isArray(nodes) &&
+    nodes.some(
+      (node: unknown) =>
+        typeof node === "object" &&
+        node !== null &&
+        (("name" in node && node.name === "HNSW_INDEX_JOIN") ||
+          ("children" in node && hasHnswIndexJoin(node.children))),
+    )
+  );
 }
 
 async function buildExactCandidates(
