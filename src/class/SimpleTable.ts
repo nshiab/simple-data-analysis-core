@@ -9240,20 +9240,19 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Writes the table's data to a file in various formats (CSV, JSON, Parquet, DuckDB, SQLite).
-   * Tables with geometry columns must use `writeGeoData()` instead.
-   * If the specified path does not exist, it will be created.
-   * In CSV files, `NULL` values become empty fields, while numeric zero remains numeric (e.g., `0.0`).
-   * DuckDB files use the latest storage format supported by the bundled DuckDB version.
+   * Saves the table as CSV, JSON, Parquet, DuckDB, or SQLite. Use `writeGeoData()`
+   * for tables with geometry columns. Parent folders are created as needed.
+   *
+   * CSV files store `NULL` as an empty field and keep numeric zeroes. DuckDB
+   * files use the newest file format supported by the bundled DuckDB version.
    *
    * When a single writer overwrites an existing local CSV, the previous file
    * stays in place until the new export succeeds.
    *
-   * Use `partitionBy` to create a local Hive-partitioned dataset in a new
-   * directory. The `.csv`, `.json`, or `.parquet` suffix selects the file
-   * format. Partition columns are included in each file. DuckDB can also infer
-   * partition columns from directory names when reading the dataset, with its
-   * own names and inferred types. An empty table cannot be partitioned.
+   * Use `partitionBy` to split rows into folders by column value so readers can
+   * open just the folders they need. Each file keeps the columns used to split
+   * the rows. DuckDB can also read those values from the folder names, which
+   * may give the columns different names or types.
    *
    * @example
    * ```ts
@@ -9293,16 +9292,16 @@ export default class SimpleTable extends Simple {
    * ```
    * @example
    * ```ts
-   * // Write Parquet files in directories such as orders.parquet/year=2025/month=1/.
+   * // Save orders by year and month. January 2025 goes in orders.parquet/year=2025/month=1/.
    * await table.writeData("./orders.parquet", { partitionBy: ["year", "month"] });
    * ```
-   * @param file - The output file path or, with `partitionBy`, the path to a new dataset directory.
-   * @param options - An optional object with configuration options:
-   * @param options.compression - A boolean indicating whether to compress the output file. If `true`, CSV and JSON files will be compressed with GZIP, while Parquet files will use ZSTD. Defaults to `false`.
-   * @param options.dataAsArrays - For JSON files only. If `true`, JSON files are written as a single object with arrays for each column (e.g., `{ "col1": [v1, v2], "col2": [v3, v4] }`) instead of an array of objects. This can reduce file size for web projects. You can use the `arraysToData` function from the [journalism-format library](https://nshiab.github.io/journalism-format/functions/arraysToData.html) to convert it back.
-   * @param options.formatDates - For CSV and JSON files only. If `true`, date and timestamp columns will be formatted as ISO 8601 strings (e.g., `"2025-01-01T01:00:00.000Z"`). Defaults to `false`.
-   * @param options.partitionBy - Distinct column names in directory order. Requires a local `.csv`, `.json`, or `.parquet` path that does not exist. Omit `dataAsArrays` when partitioning JSON.
-   * @returns A promise that resolves to the table, so methods can be chained.
+   * @param file - Where to save the file. With `partitionBy`, use a new local folder path ending in `.csv`, `.json`, or `.parquet` to choose the file format.
+   * @param options - Export settings.
+   * @param options.compression - Compress CSV and JSON with GZIP, or Parquet with ZSTD. Defaults to `false`.
+   * @param options.dataAsArrays - Save JSON as one array per column, such as `{ "city": ["Toronto", "Montréal"] }`. Use [arraysToData](https://nshiab.github.io/journalism-format/functions/arraysToData.html) to turn the arrays back into rows.
+   * @param options.formatDates - Write dates and timestamps as ISO 8601 strings in CSV and JSON, such as `"2025-01-01T01:00:00.000Z"`. Defaults to `false`.
+   * @param options.partitionBy - One or more different column names, in the order you want the folders. The table must contain rows. Leave `dataAsArrays` off when grouping JSON files.
+   * @returns The table after the export finishes.
    * @category File Operations
    */
   async writeData(
