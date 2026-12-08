@@ -5935,9 +5935,7 @@ export default class SimpleTable extends Simple {
   /**
    * Rounds numeric values in specified columns.
    *
-   * The default method rounds exact halfway values away from zero. Floating-point
-   * rounding uses the stored binary value, which can be slightly above or below
-   * the displayed decimal midpoint.
+   * Floating-point rounding uses the stored binary value.
    *
    * @example
    * ```ts
@@ -5970,8 +5968,8 @@ export default class SimpleTable extends Simple {
    * ```
    * @param columns - The column name or an array of column names containing numeric values to be rounded.
    * @param options - An optional integer specifying the number of decimal places, or an object with configuration options:
-   * @param options.decimals - The number of decimal places to round to. Defaults to `0` (rounds to the nearest integer).
-   * @param options.method - The rounding method to use. `"round"` rounds to the requested number of decimal places. `"ceiling"` rounds up to an integer and `"floor"` rounds down to an integer. Defaults to `"round"`.
+   * @param options.decimals - The number of decimal places for the `"round"` method. Defaults to `0` (rounds to the nearest integer).
+   * @param options.method - The rounding method to use. `"round"` rounds to the requested number of decimal places, with exact halfway values rounded away from zero. `"ceiling"` rounds up to an integer and `"floor"` rounds down to an integer. Defaults to `"round"`.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
