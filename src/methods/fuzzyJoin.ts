@@ -6,6 +6,7 @@ import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
 import assertSameDatabase from "../helpers/assertSameDatabase.ts";
 import buildFuzzyMatchSql, { type FuzzyMethod } from "../helpers/buildFuzzyMatchSql.ts";
+import ensureRapidFuzz from "../helpers/ensureRapidFuzz.ts";
 
 export default function fuzzyJoin(
   leftTable: SimpleTable,
@@ -129,21 +130,20 @@ async function executeFuzzyJoin(
     .map((d) => `${quoteIdentifier(rightTable.name)}.${quoteIdentifier(d)}`)
     .join(", ");
 
-  const sql =
-    `INSTALL rapidfuzz FROM community; LOAD rapidfuzz;\n` +
-    fuzzyJoinQuery(
-      leftTable.name,
-      leftColumn,
-      rightTable.name,
-      rightColumn,
-      method,
-      threshold,
-      outputTable.name,
-      similarityColumn,
-      rightSelect,
-      options.prefilterPrefixLength,
-      deduplicate,
-    );
+  await ensureRapidFuzz(leftTable, queryOptions);
+  const sql = fuzzyJoinQuery(
+    leftTable.name,
+    leftColumn,
+    rightTable.name,
+    rightColumn,
+    method,
+    threshold,
+    outputTable.name,
+    similarityColumn,
+    rightSelect,
+    options.prefilterPrefixLength,
+    deduplicate,
+  );
 
   await queryDB(leftTable, sql, queryOptions);
 }

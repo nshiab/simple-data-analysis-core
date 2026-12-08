@@ -131,7 +131,7 @@ export function buildMaximalGraphCliquesSql(
       UNION ALL
       SELECT list_append(${q("state")}.${q("__r")},
           ${q("branch")}.${q("__key")}),
-        list_filter(${q("state")}.${q("__p")}, ${q("candidate")} ->
+        list_filter(${q("state")}.${q("__p")}, lambda ${q("candidate")} :
           list_contains(${q("branch_neighbors")}.${q("__neighbors")},
             ${q("candidate")})
           AND (
@@ -142,7 +142,7 @@ export function buildMaximalGraphCliquesSql(
         list_filter(
           list_concat(${q("state")}.${q("__x")},
             ${q("state")}.${q("__p")}),
-          ${q("candidate")} ->
+          lambda ${q("candidate")} :
             list_contains(${q("branch_neighbors")}.${q("__neighbors")},
               ${q("candidate")})
             AND (

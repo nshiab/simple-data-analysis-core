@@ -35,6 +35,8 @@ async function executeSimplify(
       : await findGeoColumn(simpleTable, "simplify()");
 
   const geoType = await simpleTable.getProjection(column);
+  const geometry = quoteIdentifier(column);
+  const coverage = `(${geometry}).coverage`;
 
   // Each row is its own coverage group: grouping by rowid directly avoids
   // materializing a temporary row-number column. rowid is not part of
@@ -46,15 +48,27 @@ async function executeSimplify(
       .map((d) => `${quoteIdentifier(d)}`),
   ].join(", ");
 
+  // DuckDB returns one outer collection for the coverage. With one input per
+  // row, restore its polygonal type for operations that require polygon input.
   await queryDB(
     simpleTable,
-    `CREATE OR REPLACE TABLE ${quoteIdentifier(
-      simpleTable.name,
-    )} AS SELECT * REPLACE(ST_CoverageSimplify(ARRAY_AGG(${quoteIdentifier(column)}), ${tolerance}${
-      options.simplifyBoundary === false ? ", FAlSE" : ""
-    })::${geoType} AS ${quoteIdentifier(column)}) FROM ${quoteIdentifier(
-      simpleTable.name,
-    )} GROUP BY ${groupBy};`,
+    `CREATE OR REPLACE TABLE ${quoteIdentifier(simpleTable.name)} AS
+    SELECT * REPLACE((CASE
+      WHEN ST_GeometryType(${coverage}) = 'GEOMETRYCOLLECTION'
+        AND ST_NumGeometries(${coverage}) = 1
+      THEN CASE (${geometry}).source_type
+        WHEN 'POLYGON' THEN (ST_Dump(${coverage}))[1].geom
+        WHEN 'MULTIPOLYGON' THEN ST_CollectionExtract(${coverage}, 3)
+        ELSE ${coverage}
+      END
+      ELSE ${coverage}
+    END)::${geoType} AS ${geometry})
+    FROM (
+      SELECT * REPLACE(struct_pack(
+        source_type := ST_GeometryType(FIRST(${geometry})),
+        coverage := ST_CoverageSimplify(ARRAY_AGG(${geometry}), ${tolerance}, ${options.simplifyBoundary !== false})
+      ) AS ${geometry}) FROM ${quoteIdentifier(simpleTable.name)} GROUP BY ${groupBy}
+    );`,
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       method: "simplify()",

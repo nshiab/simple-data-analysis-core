@@ -848,6 +848,8 @@ export default class SimpleTable extends Simple {
    * Loads geospatial data from an external file or URL into the table.
    * With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
    *
+   * A local `.zip` or `.shp.zip` archive can be read directly.
+   *
    * @example
    * ```ts
    * // Load geospatial data from a URL
@@ -879,7 +881,7 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * // Load geospatial data from a zipped shapefile and reproject to EPSG:4326 (WGS84)
-   * await table.loadGeoData("./some-data.shp.zip", { toEPSG4326: true }).log();
+   * await table.loadGeoData("./some-data.zip", { toEPSG4326: true }).log();
    * ```
    *
    * @example
@@ -2370,7 +2372,6 @@ export default class SimpleTable extends Simple {
       kind: "fusable",
       method: "cleanColumnNames()",
       parameters: {},
-      // The schema provides the column names to clean.
       needsSchema: true,
       buildSelect: (input, schema) =>
         `SELECT * RENAME (${Object.keys(schema)
@@ -4979,8 +4980,9 @@ export default class SimpleTable extends Simple {
 
   /**
    * Performs a fuzzy left join between this table (considered the left table) and another table
-   * (the right table) based on string similarity between two text columns. Uses the
-   * [rapidfuzz](https://query.farm/duckdb_extension_rapidfuzz) DuckDB community extension.
+   * (the right table) based on string similarity between two text columns. The
+   * [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/) DuckDB extension is
+   * installed and loaded automatically. It scores non-ASCII text by character.
    *
    * If a similarity score column is added to the results, the rows will be ordered alphabetically by the left column, and then by descending similarity score within each group of identical left column values. Otherwise, the rows will be order alphabetically by the left column and then by the right column.
    *
@@ -5060,8 +5062,9 @@ export default class SimpleTable extends Simple {
    * `"New Yorke"` is similar to `"New Yorkk"`, all three land in the same cluster even if `"New York"` and `"New Yorkk"`
    * would not match directly. Each cluster is then collapsed to one representative value based on the `strategy` option.
    *
-   * Similarity is computed using the [rapidfuzz](https://query.farm/duckdb_extension_rapidfuzz) DuckDB community extension,
-   * which is installed and loaded automatically.
+   * Similarity is computed using the [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/)
+   * DuckDB extension, which is installed and loaded automatically. It scores non-ASCII text by
+   * character.
    *
    * @example
    * ```ts
@@ -5931,6 +5934,8 @@ export default class SimpleTable extends Simple {
   /**
    * Rounds numeric values in specified columns.
    *
+   * Floating-point rounding uses the stored binary value.
+   *
    * @example
    * ```ts
    * // Round 'column1' values to the nearest integer
@@ -5962,8 +5967,8 @@ export default class SimpleTable extends Simple {
    * ```
    * @param columns - The column name or an array of column names containing numeric values to be rounded.
    * @param options - An optional integer specifying the number of decimal places, or an object with configuration options:
-   * @param options.decimals - The number of decimal places to round to. Defaults to `0` (rounds to the nearest integer).
-   * @param options.method - The rounding method to use: `"round"` (rounds to the nearest integer, with halves rounding up), `"ceiling"` (rounds up to the nearest integer), or `"floor"` (rounds down to the nearest integer). Defaults to `"round"`.
+   * @param options.decimals - The number of decimal places for the `"round"` method. Defaults to `0` (rounds to the nearest integer).
+   * @param options.method - The rounding method to use. `"round"` rounds to the requested number of decimal places, with exact halfway values rounded away from zero. `"ceiling"` rounds up to an integer and `"floor"` rounds down to an integer. Defaults to `"round"`.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -8162,8 +8167,9 @@ export default class SimpleTable extends Simple {
    * With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
    *
    * The underlying DuckDB result is streamed chunk by chunk, so tables
-   * larger than the available memory can be iterated. Avoid running other
-   * queries on the same database while iterating.
+   * larger than the available memory can be iterated. A `for await...of` loop
+   * closes the stream automatically, even if you break early. Run other
+   * queries on the same database after the loop ends.
    *
    * @example
    * ```ts
@@ -8906,7 +8912,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Simplifies geometries while preserving their overall coverage. A higher tolerance results in more significant simplification.
+   * Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
    *
    * @example
    * ```ts
@@ -9242,6 +9248,7 @@ export default class SimpleTable extends Simple {
    * Tables with geometry columns must use `writeGeoData()` instead.
    * If the specified path does not exist, it will be created.
    * In CSV files, `NULL` values become empty fields, while numeric zero remains numeric (e.g., `0.0`).
+   * DuckDB files use the latest storage format supported by the bundled DuckDB version.
    *
    * When a single writer overwrites an existing local CSV, the previous file
    * stays in place until the new export succeeds.

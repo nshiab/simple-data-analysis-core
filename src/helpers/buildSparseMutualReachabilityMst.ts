@@ -27,24 +27,28 @@ export default async function buildSparseMutualReachabilityMst(
     `SELECT source,target,distance FROM ${edges}
      ORDER BY distance,source,target`,
   );
-  while (mst.length < count - 1) {
-    const chunk = await result.fetchChunk();
-    if (!chunk || chunk.rowCount === 0) break;
-    const sources = chunk.getColumnVector(0);
-    const targets = chunk.getColumnVector(1);
-    const distances = chunk.getColumnVector(2);
-    for (let row = 0; row < chunk.rowCount && mst.length < count - 1; row++) {
-      const source = Number(sources.getItem(row));
-      const target = Number(targets.getItem(row));
-      const distance = Number(distances.getItem(row));
-      let left = find(source),
-        right = find(target);
-      if (left === right) continue;
-      if (size[left] < size[right]) [left, right] = [right, left];
-      parent[right] = left;
-      size[left] += size[right];
-      mst.push({ source, target, distance });
+  try {
+    while (mst.length < count - 1) {
+      const chunk = await result.fetchChunk();
+      if (!chunk || chunk.rowCount === 0) break;
+      const sources = chunk.getColumnVector(0);
+      const targets = chunk.getColumnVector(1);
+      const distances = chunk.getColumnVector(2);
+      for (let row = 0; row < chunk.rowCount && mst.length < count - 1; row++) {
+        const source = Number(sources.getItem(row));
+        const target = Number(targets.getItem(row));
+        const distance = Number(distances.getItem(row));
+        let left = find(source),
+          right = find(target);
+        if (left === right) continue;
+        if (size[left] < size[right]) [left, right] = [right, left];
+        parent[right] = left;
+        size[left] += size[right];
+        mst.push({ source, target, distance });
+      }
     }
+  } finally {
+    result.closeSync();
   }
   if (mst.length !== count - 1) {
     throw new Error("Approximate HDBSCAN candidate graph has no spanning tree.");

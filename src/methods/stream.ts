@@ -42,28 +42,32 @@ export default async function* stream(
       explainSQL: simpleTable.sdb.explainSQL,
     });
     const result = await simpleTable.connection.stream(query);
-    const columnNames = result.deduplicatedColumnNames();
-    const columnTypes = result.columnTypes();
-    if (columnTypes.some((type) => type.toString().toLowerCase().includes("geometry"))) {
-      throw new Error("The query returns geometry columns. Use getGeoData() instead.");
-    }
-    const converters = columnTypes.map((type, i) =>
-      makeConverter(type, columnNames[i], simpleTable.name),
-    );
-    const columnCount = columnNames.length;
+    try {
+      const columnNames = result.deduplicatedColumnNames();
+      const columnTypes = result.columnTypes();
+      if (columnTypes.some((type) => type.toString().toLowerCase().includes("geometry"))) {
+        throw new Error("The query returns geometry columns. Use getGeoData() instead.");
+      }
+      const converters = columnTypes.map((type, i) =>
+        makeConverter(type, columnNames[i], simpleTable.name),
+      );
+      const columnCount = columnNames.length;
 
-    while (true) {
-      const chunk = await result.fetchChunk();
-      if (!chunk || chunk.rowCount === 0) {
-        break;
-      }
-      for (const rawRow of chunk.getRows()) {
-        const row: { [key: string]: unknown } = {};
-        for (let i = 0; i < columnCount; i++) {
-          row[columnNames[i]] = converters[i](rawRow[i]);
+      while (true) {
+        const chunk = await result.fetchChunk();
+        if (!chunk || chunk.rowCount === 0) {
+          break;
         }
-        yield row;
+        for (const rawRow of chunk.getRows()) {
+          const row: { [key: string]: unknown } = {};
+          for (let i = 0; i < columnCount; i++) {
+            row[columnNames[i]] = converters[i](rawRow[i]);
+          }
+          yield row;
+        }
       }
+    } finally {
+      result.closeSync();
     }
   } catch (error) {
     if (error instanceof SDAError) {

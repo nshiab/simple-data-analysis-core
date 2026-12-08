@@ -57,7 +57,6 @@ async function executeInsertTables(
     );
   }
 
-  // Checking columns, types
   if (!options.unifyColumns) {
     const thisColumns = (await simpleTable.getColumns()).sort();
     const thisColumnSet = new Set(thisColumns);
