@@ -584,7 +584,6 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
     }
     const TableClass = this.tableClass;
 
-    // SHOULD MATCH clone
     let table;
     if (typeof name === "string") {
       table = new TableClass(name, this, {

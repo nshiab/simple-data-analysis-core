@@ -232,11 +232,9 @@ export default function printTable(
       );
     }
 
-    // Print separator after types row
     if (isTypeRow) {
       console.log(createSeparator());
-    } // Print separator between rows when word wrapping is present (except after last row)
-    else if (hasWordWrapping && i < wrappedData.length - 1) {
+    } else if (hasWordWrapping && i < wrappedData.length - 1) {
       console.log(createSeparator());
     }
   }

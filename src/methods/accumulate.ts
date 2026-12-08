@@ -24,8 +24,6 @@ export default function accumulate(
     method: "accumulate()",
     parameters: { column, newColumn, options },
     execute: async () => {
-      // A SELECT *, expr AS col colliding with an existing column would be
-      // silently renamed by DuckDB (col -> col_1) instead of erroring.
       assertNewColumns(await simpleTable.getTypes(), [newColumn], "accumulate()");
 
       await queryDB(

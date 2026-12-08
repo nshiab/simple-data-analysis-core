@@ -23,8 +23,6 @@ export default function cloneColumnWithOffset(
     method: "cloneColumnWithOffset()",
     parameters: { column, newColumn, options },
     execute: async () => {
-      // A SELECT *, expr AS col colliding with an existing column would be
-      // silently renamed by DuckDB (col -> col_1) instead of erroring.
       assertNewColumns(await simpleTable.getTypes(), [newColumn], "cloneColumnWithOffset()");
 
       const offset = options.offset ?? 1;
@@ -32,8 +30,6 @@ export default function cloneColumnWithOffset(
       const partition =
         by.length > 0 ? `PARTITION BY ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")}` : "";
 
-      // When by are specified, also sort the final result by
-      // by.
       await queryDB(
         simpleTable,
         `CREATE OR REPLACE TABLE ${quoteIdentifier(

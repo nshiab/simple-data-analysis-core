@@ -41,9 +41,6 @@ async function executeSplitSpread(
   const partCount = newColumns.length;
   const strict = options.strict !== false;
 
-  // A SELECT *, expr AS col colliding with an existing column would be
-  // silently renamed by DuckDB (col -> col_1) instead of erroring, unlike
-  // the ALTER TABLE ADD this used to run.
   assertNewColumns(await simpleTable.getTypes(), newColumns, "splitSpread()");
 
   if (strict) {

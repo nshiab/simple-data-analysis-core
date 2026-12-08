@@ -16,8 +16,6 @@ export default function selectRows(
   }`;
 
   if (typeof options.outputTable === "string") {
-    // The output table instance is created at call time so it can be
-    // returned synchronously and chained on right away.
     const outputTable = simpleTable.sdb.newTable(options.outputTable);
     queueOp(outputTable, {
       kind: "source",

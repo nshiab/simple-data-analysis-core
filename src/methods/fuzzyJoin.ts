@@ -32,8 +32,6 @@ export default function fuzzyJoin(
     );
   }
 
-  // The output table instance is created at call time so it can be returned
-  // synchronously and chained on right away.
   const outputTable =
     typeof options.outputTable === "string"
       ? leftTable.sdb.newTable(options.outputTable)

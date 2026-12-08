@@ -24,8 +24,6 @@ export default function joinGeo(
   assertSameDatabase(leftTable.sdb, [rightTable], "joinGeo()");
   options = structuredClone(options);
   validateJoinGeoOptions(method, options);
-  // The output table instance is created at call time so it can be returned
-  // synchronously and chained on right away.
   const outputTable =
     typeof options.outputTable === "string"
       ? leftTable.sdb.newTable(options.outputTable)
@@ -216,7 +214,7 @@ function joinGeoQuery(
       leftColumn,
     )}, ${quoteIdentifier(rightTable)}.${quoteIdentifier(rightColumn)})`;
   } else if (method === "inside") {
-    // Order is important
+    // The right geometry must cover the left geometry.
     query += ` ON ST_Covers(${quoteIdentifier(rightTable)}.${quoteIdentifier(
       rightColumn,
     )}, ${quoteIdentifier(leftTable)}.${quoteIdentifier(leftColumn)})`;
@@ -227,12 +225,10 @@ function joinGeoQuery(
           leftColumn,
         )}, ${quoteIdentifier(rightTable)}.${quoteIdentifier(rightColumn)}, ${distance})`;
       } else if (distanceMethod === "haversine") {
-        // Maybe ST_DWithin_Sphere will be available soon?
         query += ` ON ST_Distance_Sphere(${quoteIdentifier(leftTable)}.${quoteIdentifier(
           leftColumn,
         )}, ${quoteIdentifier(rightTable)}.${quoteIdentifier(rightColumn)}) < ${distance}`;
       } else if (distanceMethod === "spheroid") {
-        // Should be using ST_DWithin_Spheroid but doesn't work?
         query += ` ON ST_Distance_Spheroid(${quoteIdentifier(leftTable)}.${quoteIdentifier(
           leftColumn,
         )}::GEOMETRY, ${quoteIdentifier(rightTable)}.${quoteIdentifier(
