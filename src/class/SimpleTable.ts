@@ -4983,7 +4983,7 @@ export default class SimpleTable extends Simple {
    * Performs a fuzzy left join between this table (considered the left table) and another table
    * (the right table) based on string similarity between two text columns. The
    * [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/) DuckDB extension is
-   * installed and loaded automatically. Its DuckDB 2.0 build scores non-ASCII text by character.
+   * installed and loaded automatically. It scores non-ASCII text by character.
    *
    * If a similarity score column is added to the results, the rows will be ordered alphabetically by the left column, and then by descending similarity score within each group of identical left column values. Otherwise, the rows will be order alphabetically by the left column and then by the right column.
    *
@@ -5064,8 +5064,8 @@ export default class SimpleTable extends Simple {
    * would not match directly. Each cluster is then collapsed to one representative value based on the `strategy` option.
    *
    * Similarity is computed using the [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/)
-   * DuckDB extension, which is installed and loaded automatically. Its DuckDB 2.0 build scores
-   * non-ASCII text by character.
+   * DuckDB extension, which is installed and loaded automatically. It scores non-ASCII text by
+   * character.
    *
    * @example
    * ```ts
