@@ -614,9 +614,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
   }
 
   /**
-   * Retrieves an existing table by name. If the table was created with
-   * `customQuery()`, registers a `SimpleTable` handle on first lookup.
-   * Catalog lookup can open ordinary tables in the current database and schema.
+   * Retrieves an existing table by name, including tables created with `customQuery()`.
    *
    * @example
    * ```ts
