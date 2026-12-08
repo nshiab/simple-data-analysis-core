@@ -578,17 +578,6 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Keep the source filename alongside selected columns
-   * await table
-   *   .loadData("./data/*.json", {
-   *     includeFilename: true,
-   *     columns: ["year", "temperature_c", "filename"],
-   *   })
-   *   .log();
-   * ```
-   *
-   * @example
-   * ```ts
    * // Load only specific columns from a CSV file
    * await table.loadData("./employees.csv", { columns: ["name", "salary"] }).log();
    * ```
