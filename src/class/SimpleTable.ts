@@ -8080,9 +8080,10 @@ export default class SimpleTable extends Simple {
    * With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
    *
    * Top-level DuckDB `DATE` and `TIMESTAMP` columns are returned as JavaScript
-   * `Date` objects interpreted in UTC. `TIMESTAMP WITH TIME ZONE` values are
-   * returned as UTC strings, preserving DuckDB's microsecond precision;
-   * JavaScript `Date` supports only milliseconds.
+   * `Date` objects interpreted in UTC. `TIMESTAMPTZ` and `TIMESTAMPTZ_NS`
+   * values are returned as UTC strings, preserving their microsecond and
+   * nanosecond precision. Infinite values are returned as `"infinity"` or
+   * `"-infinity"`.
    *
    * Top-level `BIGINT`, `UBIGINT`, `HUGEINT`, and `UHUGEINT` columns are
    * returned as JavaScript numbers. Values outside `Number.MIN_SAFE_INTEGER`
