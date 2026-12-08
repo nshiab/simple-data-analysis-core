@@ -1059,180 +1059,112 @@ test("should reject cyclic cache inputs before computing", async () => {
 
   await sdb.close();
 });
-test("should load data from the cache if ttl has not expired", async () => {
-  const sdb = new SimpleDB({ cacheVerbose: true });
-  const table = sdb.newTable();
-  await table.cache(
-    () => {
-      table.loadData("test/data/files/dataSummarize.json");
-      table.summarize({
-        columns: "key2",
-        decimals: 4,
-      });
-    },
-    { ttl: 10 },
-  );
-  const data = await table.getData();
-  expect(data).toStrictEqual([
-    {
-      count: 6,
-      countDistinct: 4,
-      countNull: 2,
-      min: 1,
-      max: 22,
-      mean: 9,
-      median: 6.5,
-      sum: 36,
-      skew: 0.9669,
-      stdDev: 9.7639,
-      variance: 95.3333,
-    },
-  ]);
-  await sdb.close();
+test("should reuse tabular cache before the TTL expires and refresh at the boundary", async () => {
+  const createdAt = Date.UTC(2026, 0, 1);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(createdAt);
+  let computationRuns = 0;
+  const compute = (table: SimpleTable) => {
+    computationRuns++;
+    table.loadData("test/data/files/dataSummarize.json");
+    table.summarize({ columns: "key2", decimals: 4 });
+  };
+  const getSummary = async () => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable("cachedSummaryWithTtl");
+      await table.cache(compute, { ttl: 10 });
+      return await table.getData();
+    } finally {
+      await sdb.close();
+    }
+  };
+
+  try {
+    const summary = await getSummary();
+    expect(summary).toStrictEqual([
+      {
+        count: 6,
+        countDistinct: 4,
+        countNull: 2,
+        min: 1,
+        max: 22,
+        mean: 9,
+        median: 6.5,
+        sum: 36,
+        skew: 0.9669,
+        stdDev: 9.7639,
+        variance: 95.3333,
+      },
+    ]);
+    expect(computationRuns).toStrictEqual(1);
+
+    clock.mockReturnValue(createdAt + 9_999);
+    expect(await getSummary()).toStrictEqual(summary);
+    expect(computationRuns).toStrictEqual(1);
+
+    clock.mockReturnValue(createdAt + 10_000);
+    expect(await getSummary()).toStrictEqual(summary);
+    expect(computationRuns).toStrictEqual(2);
+  } finally {
+    clock.mockRestore();
+  }
 });
-test("should not load data from the cache if ttl has expired", async () => {
-  const sdb = new SimpleDB({ cacheVerbose: true });
-  const table = sdb.newTable();
-  await table.cache(
-    () => {
-      table.loadData("test/data/files/dataSummarize.json");
-      table.summarize({
-        columns: "key2",
-        decimals: 4,
-      });
-    },
-    { ttl: 0 },
-  );
-  const data = await table.getData();
-  expect(data).toStrictEqual([
-    {
-      count: 6,
-      countDistinct: 4,
-      countNull: 2,
-      min: 1,
-      max: 22,
-      mean: 9,
-      median: 6.5,
-      sum: 36,
-      skew: 0.9669,
-      stdDev: 9.7639,
-      variance: 95.3333,
-    },
-  ]);
-  await sdb.close();
-});
-test("should cache computed values for geospatial data", async () => {
-  const sdb = new SimpleDB({ cacheVerbose: true });
-  const tableGeo = sdb.newTable("geodata");
-  await tableGeo.cache(() => {
-    tableGeo.loadGeoData("test/geodata/files/pointsInside.json");
-    tableGeo.renameColumns({ geom: "points" });
-    tableGeo.extractLatLon("points", "lat", "lon");
-  });
 
-  tableGeo.removeColumns("points");
-  tableGeo.sort();
-  const data = await tableGeo.getData();
+test("should reuse cached geospatial values and refresh them with a zero TTL", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 1));
+  let computationRuns = 0;
+  const compute = (table: SimpleTable) => {
+    computationRuns++;
+    table.loadGeoData("test/geodata/files/pointsInside.json");
+    table.renameColumns({ geom: "points" });
+    table.extractLatLon("points", "lat", "lon");
+  };
+  const getPoints = async (ttl?: number) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable("cachedGeospatialValues");
+      await table.cache(compute, { ttl });
+      table.removeColumns("points").sort();
+      return await table.getData();
+    } finally {
+      await sdb.close();
+    }
+  };
 
-  expect(data).toStrictEqual([
-    {
-      name: "pointA",
-      lat: 48.241182892559266,
-      lon: -76.34553248992202,
-    },
-    {
-      name: "pointB",
-      lat: 50.15023361660323,
-      lon: -73.18043031919933,
-    },
-    {
-      name: "pointC",
-      lat: 48.47150751404138,
-      lon: -72.78960434234926,
-    },
-    {
-      name: "pointD",
-      lat: 47.43075362784262,
-      lon: -72.2926406368759,
-    },
-  ]);
-  await sdb.close();
-});
-test("should load geospatial data from the cache instead of running computations", async () => {
-  const sdb = new SimpleDB({ cacheVerbose: true });
-  const tableGeo = sdb.newTable("geodata");
+  try {
+    const points = await getPoints();
+    expect(points).toStrictEqual([
+      {
+        name: "pointA",
+        lat: 48.241182892559266,
+        lon: -76.34553248992202,
+      },
+      {
+        name: "pointB",
+        lat: 50.15023361660323,
+        lon: -73.18043031919933,
+      },
+      {
+        name: "pointC",
+        lat: 48.47150751404138,
+        lon: -72.78960434234926,
+      },
+      {
+        name: "pointD",
+        lat: 47.43075362784262,
+        lon: -72.2926406368759,
+      },
+    ]);
+    expect(computationRuns).toStrictEqual(1);
 
-  await tableGeo.cache(() => {
-    tableGeo.loadGeoData("test/geodata/files/pointsInside.json");
-    tableGeo.renameColumns({ geom: "points" });
-    tableGeo.extractLatLon("points", "lat", "lon");
-  });
+    expect(await getPoints()).toStrictEqual(points);
+    expect(computationRuns).toStrictEqual(1);
 
-  tableGeo.removeColumns("points");
-  const data = await tableGeo.getData();
-
-  expect(data).toStrictEqual([
-    {
-      name: "pointA",
-      lat: 48.241182892559266,
-      lon: -76.34553248992202,
-    },
-    {
-      name: "pointB",
-      lat: 50.15023361660323,
-      lon: -73.18043031919933,
-    },
-    {
-      name: "pointC",
-      lat: 48.47150751404138,
-      lon: -72.78960434234926,
-    },
-    {
-      name: "pointD",
-      lat: 47.43075362784262,
-      lon: -72.2926406368759,
-    },
-  ]);
-  await sdb.close();
-});
-test("should not load data from the cache if ttl has expired", async () => {
-  const sdb = new SimpleDB({ cacheVerbose: true });
-  const tableGeo = sdb.newTable("geodata");
-  await tableGeo.cache(
-    () => {
-      tableGeo.loadGeoData("test/geodata/files/pointsInside.json");
-      tableGeo.renameColumns({ geom: "points" });
-      tableGeo.extractLatLon("points", "lat", "lon");
-    },
-    { ttl: 0 },
-  );
-
-  tableGeo.removeColumns("points");
-  const data = await tableGeo.getData();
-
-  expect(data).toStrictEqual([
-    {
-      name: "pointA",
-      lat: 48.241182892559266,
-      lon: -76.34553248992202,
-    },
-    {
-      name: "pointB",
-      lat: 50.15023361660323,
-      lon: -73.18043031919933,
-    },
-    {
-      name: "pointC",
-      lat: 48.47150751404138,
-      lon: -72.78960434234926,
-    },
-    {
-      name: "pointD",
-      lat: 47.43075362784262,
-      lon: -72.2926406368759,
-    },
-  ]);
-  await sdb.close();
+    expect(await getPoints(0)).toStrictEqual(points);
+    expect(computationRuns).toStrictEqual(2);
+  } finally {
+    clock.mockRestore();
+  }
 });
 test("should clean the cache and log cleanup after the duration when calling close", async () => {
   if (existsSync("./.sda-cache")) {

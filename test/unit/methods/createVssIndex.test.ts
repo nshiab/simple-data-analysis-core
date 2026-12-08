@@ -1,4 +1,4 @@
-import { test, expect } from "vite-plus/test";
+import { test, expect, vi } from "vite-plus/test";
 import { ok as assert } from "node:assert/strict";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -73,39 +73,44 @@ test("should not recreate index if already exists", async () => {
   expect(indexCountBefore).toStrictEqual(1);
 });
 
-test("should recreate index when overwrite is true", async () => {
+test("should recreate the index with new options when overwrite is true", async () => {
   const sdb = new SimpleDB();
-  const table = sdb.newTable();
+  try {
+    const table = sdb.newTable();
+    const catalog = String.raw`
+      SELECT index_name, regexp_extract(sql, '\bM\s*=\s*(\d+)', 1, 'i') AS m
+      FROM duckdb_indexes()`;
 
-  table.loadArray(
-    [
-      { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround) },
-      { id: 2, embedding: [0.4, 0.5, 0.6].map(Math.fround) },
-    ],
-    { columnTypes: { embedding: "FLOAT[3]" } },
-  );
+    await table
+      .loadArray(
+        [
+          { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround) },
+          { id: 2, embedding: [0.4, 0.5, 0.6].map(Math.fround) },
+        ],
+        { columnTypes: { embedding: "FLOAT[3]" } },
+      )
+      .createVssIndex("embedding", { M: 16 })
+      .run();
+    expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
+      { index_name: "vss_cosine_index_table1", m: "16" },
+    ]);
 
-  // Create initial VSS index
-  await table.createVssIndex("embedding").run();
+    await table.createVssIndex("embedding", { overwrite: true, M: 32 }).run();
 
-  // Index should exist
-  const indexCountBefore = table.indexes.filter((idx) =>
-    idx.name.includes("vss_cosine_index"),
-  ).length;
-  expect(indexCountBefore).toStrictEqual(1);
-
-  // Recreate index with overwrite=true
-  await table
-    .createVssIndex("embedding", {
-      overwrite: true,
-    })
-    .run();
-
-  // Index should still exist (only one)
-  const indexCountAfter = table.indexes.filter((idx) =>
-    idx.name.includes("vss_cosine_index"),
-  ).length;
-  expect(indexCountAfter).toStrictEqual(1);
+    expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
+      { index_name: "vss_cosine_index_table1", m: "32" },
+    ]);
+    expect(table.indexes).toStrictEqual([
+      {
+        kind: "vss",
+        name: "vss_cosine_index_table1",
+        column: "embedding",
+        options: { M: 32 },
+      },
+    ]);
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should create index when overwrite is true and no index exists", async () => {
@@ -131,44 +136,35 @@ test("should create index when overwrite is true and no index exists", async () 
   assert(table.indexes.find((idx) => idx.name.includes("vss_cosine_index")) != null);
 });
 
-test("should recreate index with verbose logging when overwrite is true", async () => {
+test("should log the drop and creation when overwriting an index with verbose enabled", async () => {
   const sdb = new SimpleDB();
-  const table = sdb.newTable();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const table = sdb.newTable();
+    await table
+      .loadArray(
+        [
+          { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround) },
+          { id: 2, embedding: [0.4, 0.5, 0.6].map(Math.fround) },
+        ],
+        { columnTypes: { embedding: "FLOAT[3]" } },
+      )
+      .createVssIndex("embedding")
+      .run();
+    log.mockClear();
 
-  table.loadArray(
-    [
-      { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround) },
-      { id: 2, embedding: [0.4, 0.5, 0.6].map(Math.fround) },
-    ],
-    { columnTypes: { embedding: "FLOAT[3]" } },
-  );
+    await table.createVssIndex("embedding", { overwrite: true, verbose: true }).run();
 
-  // Create initial index
-  await table
-    .createVssIndex("embedding", {
-      verbose: true,
-    })
-    .run();
-
-  const indexCountBefore = table.indexes.filter((idx) =>
-    idx.name.includes("vss_cosine_index"),
-  ).length;
-
-  // Recreate with overwrite
-  await table
-    .createVssIndex("embedding", {
-      overwrite: true,
-      verbose: true,
-    })
-    .run();
-
-  const indexCountAfter = table.indexes.filter((idx) =>
-    idx.name.includes("vss_cosine_index"),
-  ).length;
-
-  // Should still have exactly one index
-  expect(indexCountBefore).toStrictEqual(1);
-  expect(indexCountAfter).toStrictEqual(1);
+    expect(log.mock.calls).toStrictEqual([
+      ['\nDropping existing VSS index on "embedding" column...'],
+      ["VSS index dropped."],
+      ['\nCreating VSS index on "embedding" column...'],
+      ["VSS index created successfully."],
+    ]);
+  } finally {
+    log.mockRestore();
+    await sdb.close();
+  }
 });
 
 test("should create index with custom HNSW parameters", async () => {
