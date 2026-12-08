@@ -29,7 +29,7 @@ import {
   listRegisteredTables,
   registerTable,
 } from "../helpers/tableRegistry.ts";
-import formatMissingTables from "../helpers/formatMissingTables.ts";
+import getTable from "../methods/getTable.ts";
 
 /**
  * Manages a DuckDB database instance, providing a simplified interface for database operations.
@@ -614,7 +614,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
   }
 
   /**
-   * Retrieves an existing SimpleTable instance from the database.
+   * Retrieves an existing table by name, including tables created with `customQuery()`.
    *
    * @example
    * ```ts
@@ -628,20 +628,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * @category Table Management
    */
   async getTable(name: string): Promise<Table> {
-    await this.start();
-    const tables = this.getTables();
-    const table = tables.find((t) => t.name === name);
-    if (table) {
-      return table;
-    } else {
-      throw new Error(
-        formatMissingTables(
-          "getTable()",
-          [name],
-          tables.map((availableTable) => availableTable.name),
-        ),
-      );
-    }
+    return await getTable(this, name);
   }
 
   /**
@@ -839,6 +826,9 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * Queries run in UTC. When data is returned, temporal values use the same
    * JavaScript representations as `SimpleTable.getData()`.
    *
+   * Pending table operations run before the SQL query. For a table created
+   * by the query, `getTable()` returns a `SimpleTable` instance.
+   *
    * `customQuery()` bypasses the dependency and table-generation tracking used
    * by `SimpleTable.cache()`. Reading or changing a table with `customQuery()`
    * can therefore cause `cache()` to return stale data. Include a value that
@@ -847,8 +837,11 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    *
    * @example
    * ```ts
-   * // Execute a query without returning data
-   * await sdb.customQuery("CREATE TABLE young_employees AS SELECT * FROM employees WHERE age > 30");
+   * // Create a table with SQL, then retrieve and log it
+   * sdb.newTable("observations").loadArray([{ year: 2024, value: 0 }]);
+   * await sdb.customQuery("CREATE TABLE annual AS SELECT * FROM observations");
+   * const annual = await sdb.getTable("annual");
+   * await annual.log();
    * ```
    *
    * @example
