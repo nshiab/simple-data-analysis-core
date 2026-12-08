@@ -20,9 +20,7 @@ export default function clone(
       ? stringToArray(nameOrOptions.columns)
       : [];
 
-  // The cloned table instance is created at call time so it can be returned
-  // synchronously and chained on right away. Delegating to sdb.newTable()
-  // makes subclasses using tableClass work correctly.
+  // Use the database's table class for cloned tables too.
   let clonedTable: SimpleTable;
   const options =
     typeof nameOrOptions === "string" ? { name: nameOrOptions } : { ...nameOrOptions };

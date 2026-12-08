@@ -14,11 +14,8 @@ export default function replaceNulls(
   queueOp(simpleTable, {
     kind: "fusable",
     method: "replaceNulls()",
-    // The schema resolves "all" to the column list and gives each column's
-    // type: v1 replaced nulls with an UPDATE, which assignment-casts the
-    // value to the column's type (e.g. 0 into a VARCHAR column becomes '0').
-    // COALESCE can't mix types, so the value is cast to the column's type to
-    // reproduce that.
+    // Cast the replacement to each column's type before COALESCE so the
+    // operation preserves the schema, including when replacing across "all".
     needsSchema: true,
     preservesSchema: true,
     parameters: { columns, value: capturedValue },

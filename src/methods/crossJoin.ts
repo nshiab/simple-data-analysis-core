@@ -18,8 +18,6 @@ export default function crossJoin(
   options = structuredClone(options);
   options.outputTable = resolveOutputTable(simpleTable, options.outputTable);
 
-  // The output table instance is created at call time so it can be returned
-  // synchronously and chained on right away.
   const outputTable =
     typeof options.outputTable === "string"
       ? simpleTable.sdb.newTable(options.outputTable)

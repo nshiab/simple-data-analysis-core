@@ -56,11 +56,6 @@ export default function bm25(
   } = {},
 ): SimpleTable {
   options = structuredClone(options);
-  // This uses the fts extension
-  // https://duckdb.org/docs/stable/core_extensions/full_text_search
-
-  // The output table instance is created at call time so it can be returned
-  // synchronously and chained on right away.
   const outputTable =
     typeof options.outputTable === "string"
       ? simpleTable.sdb.newTable(options.outputTable)

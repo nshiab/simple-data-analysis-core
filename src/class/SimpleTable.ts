@@ -628,7 +628,6 @@ export default class SimpleTable extends Simple {
       includeFilename?: boolean;
       unifyColumns?: boolean;
       columnTypes?: { [key: string]: string };
-      // column selection
       columns?: string[];
       // csv options
       header?: boolean;
@@ -4931,7 +4930,6 @@ export default class SimpleTable extends Simple {
   /**
    * Merges the data of this table (considered the left table) with another table (the right table) based on a common column or multiple columns.
    * Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
-   * This operation might create temporary files in a `.tmp` folder; consider adding `.tmp` to your `.gitignore`.
    *
    * @example
    * ```ts
@@ -4984,9 +4982,7 @@ export default class SimpleTable extends Simple {
    * [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/) DuckDB extension is
    * installed and loaded automatically. It scores non-ASCII text by character.
    *
-   * If a similarity score column is added to the results, the rows will be ordered alphabetically by the left column, and then by descending similarity score within each group of identical left column values. Otherwise, the rows will be order alphabetically by the left column and then by the right column.
-   *
-   * This operation might create temporary files in a `.tmp` folder; consider adding `.tmp` to your `.gitignore`.
+   * Results are ordered by the left column, then by descending similarity when a score column is requested. By default, the right column supplies the second sort key.
    *
    * @example
    * ```ts
@@ -5025,7 +5021,7 @@ export default class SimpleTable extends Simple {
    * @param threshold - The minimum similarity score (0–100) required for two rows to be joined. For `method: "ratio"`, a length-based pre-filter is automatically applied based on the threshold to improve performance without losing accuracy.
    * @param options - An optional object with configuration options:
    * @param options.method - The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
-   *   - `"ratio"`: Overall similarity (Levenshtein-based).
+   *   - `"ratio"`: Overall similarity.
    *   - `"partial_ratio"`: Best partial/substring similarity.
    *   - `"token_sort_ratio"`: Similarity after sorting tokens (words), useful for reordered words.
    *   - `"token_set_ratio"`: Similarity based on sets of tokens, ignoring duplicates and word order.
@@ -5150,7 +5146,7 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * // Replace any sequence of one or more digits with a hyphen in 'column1' using regex
-   * await table.replace("column1", { "\d+": "-" }, { regex: true }).log();
+   * await table.replace("column1", { "\\d+": "-" }, { regex: true }).log();
    * ```
    *
    * @example
@@ -8691,7 +8687,6 @@ export default class SimpleTable extends Simple {
   /**
    * Merges the data of this table (considered the left table) with another table (the right table) based on a spatial relationship.
    * Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
-   * This operation might create temporary files in a `.tmp` folder; consider adding `.tmp` to your `.gitignore`.
    *
    * @example
    * ```ts
@@ -8722,9 +8717,8 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Merge data where geometries in tableA are within 10 kilometers (Haversine) of geometries in tableB
-   * // Input geometries must be in EPSG:4326 (WGS84).
-   * await tableA.joinGeo(tableB, "withinDistance", { distance: 10, distanceMethod: "haversine", unit: "km" }).log();
+   * // Join EPSG:4326 points less than 10 kilometres (10,000 metres) apart.
+   * await tableA.joinGeo(tableB, "withinDistance", { distance: 10_000, distanceMethod: "haversine" }).log();
    * ```
    *
    * @example
@@ -8738,11 +8732,11 @@ export default class SimpleTable extends Simple {
    * }).log();
    * ```
    * @param rightTable - The SimpleTable instance to be joined with this table.
-   * @param method - The spatial join method to use: `"intersect"` (geometries overlap), `"inside"` (geometries of the left table are entirely within geometries of the right table), or `"withinDistance"` (geometries of the left table are within a specified distance of geometries in the right table).
+   * @param method - Use `"intersect"` for geometries that share a point, `"inside"` when the right geometry covers the left geometry, or `"withinDistance"` for geometries within the specified distance.
    * @param options - An optional object with configuration options:
    * @param options.leftColumn - The name of the column storing geometries in the left table (this table). If omitted, the method attempts to find one.
    * @param options.rightColumn - The name of the column storing geometries in the right table. If omitted, the method attempts to find one.
-   * @param options.type - The type of join operation to perform: `"inner"`, `"left"` (default), `"right"`, or `"full"`. For some types (like `"inside"`), the table order is important.
+   * @param options.type - The join type (`"inner"`, `"left"`, `"right"`, or `"full"`). Defaults to `"left"`.
    * @param options.distance - Required if `method` is `"withinDistance"`. The target distance for the spatial join. The unit depends on `distanceMethod`.
    * @param options.distanceMethod - The method for distance calculations: `"srs"` (default, uses the SRS unit), `"haversine"` (uses meters, requires EPSG:4326 (WGS84) input), or `"spheroid"` (uses meters, requires EPSG:4326 (WGS84) input, most accurate but slowest).
    * @param options.excludeLeftGeometry - Whether to exclude the selected `leftColumn` geometry from the result. Defaults to `false`.

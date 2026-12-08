@@ -36,8 +36,7 @@ export default function addColumn(
     kind: "fusable",
     method: "addColumn()",
     parameters: { newColumn, type, definition },
-    // The schema is needed to reject a duplicate column, as v1's ALTER TABLE
-    // ADD did.
+    // The schema is needed to reject a duplicate column.
     needsSchema: true,
     // A geometry column needs the spatial extension, both to cast to the
     // GEOMETRY type and for the spatial functions in the definition.

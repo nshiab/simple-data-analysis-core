@@ -16,7 +16,6 @@ export default function loadData(
     includeFilename?: boolean;
     unifyColumns?: boolean;
     columnTypes?: { [key: string]: string };
-    // column selection
     columns?: string[];
     // csv options
     header?: boolean;
@@ -123,7 +122,6 @@ function loadDataSelect(files: string[], options: LoadDataOptions = {}) {
   }
   const filesAsString = "[" + files.map((file) => parseValue(file)).join(", ") + "]";
 
-  // Column selection: throw for Excel, build SELECT list for others
   const isExcel = options.fileType === "excel" || fileExtension === "xlsx";
   if (options.columns && options.columns.length > 0 && isExcel) {
     throw new Error("The 'columns' option is not supported for Excel files.");
@@ -133,7 +131,6 @@ function loadDataSelect(files: string[], options: LoadDataOptions = {}) {
       ? options.columns.map((c) => `${quoteIdentifier(c)}`).join(", ")
       : "*";
 
-  // General options, except for parquet
   const autoDetect =
     typeof options.autoDetect === "boolean"
       ? `, auto_detect=${String(options.autoDetect).toUpperCase()}`

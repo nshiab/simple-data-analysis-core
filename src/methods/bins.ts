@@ -66,9 +66,6 @@ async function binsQuery(
     startValue?: number;
   } = {},
 ) {
-  // A SELECT *, expr AS col colliding with an existing column would be
-  // silently renamed by DuckDB (col -> col_1) instead of erroring, unlike
-  // the ALTER TABLE ADD this used to run.
   const types = await SimpleTable.getTypes();
   const existingColumns = Object.keys(types);
   assertNewColumns(
