@@ -1,6 +1,5 @@
 import { ok as assert } from "node:assert/strict";
 import { test, expect } from "vite-plus/test";
-import { version } from "@duckdb/node-api";
 import { assertRejects } from "../../helpers/assertions.ts";
 import { mkdtemp as nodeMkdtemp, readdir as nodeReaddir, rm as nodeRm } from "node:fs/promises";
 import { join as nodeJoin } from "node:path";
@@ -11,10 +10,6 @@ import SimpleDB from "../../../src/class/SimpleDB.ts";
 import rewind, { type GeoObject } from "../../../src/helpers/rewind.ts";
 
 const output = "./test/output/";
-
-function coordinatePrecisionMetadata(precision: number) {
-  return version().startsWith("v1.") ? {} : { xy_coordinate_resolution: 10 ** -precision };
-}
 
 test("should write a json file", async () => {
   const sdb = new SimpleDB();
@@ -150,7 +145,7 @@ test("should write a GeoJSON file that has been converted to EPSG:4326", async (
 
   const canada = JSON.parse(readFileSync("test/geodata/files/canada.json", "utf-8")) as GeoObject;
 
-  expect(writtenData).toStrictEqual({ ...canada, ...coordinatePrecisionMetadata(2) });
+  expect(writtenData).toStrictEqual({ ...canada, xy_coordinate_resolution: 0.01 });
   await sdb.close();
 });
 
@@ -171,7 +166,7 @@ test("should write a GeoJSON file that has been manually converted to EPSG:4326"
 
   const canada = JSON.parse(readFileSync("test/geodata/files/canada.json", "utf-8")) as GeoObject;
 
-  expect(writtenData).toStrictEqual({ ...canada, ...coordinatePrecisionMetadata(2) });
+  expect(writtenData).toStrictEqual({ ...canada, xy_coordinate_resolution: 0.01 });
   await sdb.close();
 });
 
@@ -189,7 +184,7 @@ test("should write geojson file with coordinates rounded to 3 decimals", async (
 
   expect(writtenData).toStrictEqual({
     type: "FeatureCollection",
-    ...coordinatePrecisionMetadata(3),
+    xy_coordinate_resolution: 0.001,
     features: [
       {
         type: "Feature",

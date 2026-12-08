@@ -1,5 +1,4 @@
-import { type DuckDBConnection, version } from "@duckdb/node-api";
-import parseValue from "./parseValue.ts";
+import type { DuckDBConnection } from "@duckdb/node-api";
 import readScalarNumber from "./readScalarNumber.ts";
 import vectorDistanceExpression from "./vectorDistanceExpression.ts";
 import stabilizeCosineVectors from "./stabilizeCosineVectors.ts";
@@ -185,68 +184,39 @@ async function buildHnswCandidates(
       await connection.run(`SET threads=${previousThreads}`);
     }
   }
-  let previousOptimizers: string | undefined;
+  // Preserve UMAP's established candidate budget when self is included.
+  // Excluding self needs one extra result because HNSW normally returns it.
+  const candidateCount =
+    settings?.candidateCount ??
+    (options.includeSelf
+      ? Math.max(otherCount + 1, Math.min(neighborCount + 1, count - 1))
+      : Math.min(otherCount + 1, count));
+  const candidateDistanceFunction = cosineAsL2 ? "array_distance" : distanceFunction;
+  const query = `SELECT a.vertex AS source,b.vertex AS target,b.distance
+    FROM ${names.search} a,LATERAL (
+      SELECT vertex,${candidateDistanceFunction}(vec,a.vec) AS distance
+      FROM ${names.search} ORDER BY distance LIMIT ${candidateCount}
+    ) b`;
+  // Carry ids and scalar distances through the candidate relation. Recompute
+  // in DOUBLE against source rows to isolate ANN retrieval from precision.
+  const candidates = `SELECT q.source,q.target,${exactDistance} AS distance
+    FROM (${query}) q JOIN ${names.rows} a ON q.source=a.vertex
+    JOIN ${names.rows} b ON q.target=b.vertex WHERE q.source != q.target`;
+  const explanation = await connection.runAndReadAll(`EXPLAIN (FORMAT JSON) ${candidates}`);
+  let usesIndex: boolean;
   try {
-    // DuckDB 1.5 needs the window plan for VSS to recognize this join. On
-    // DuckDB 2.0, disabling the optimizer prevents the indexed join instead.
-    if (version().startsWith("v1.")) {
-      const settingsResult = await connection.runAndReadAll(
-        "SELECT current_setting('disabled_optimizers')",
-      );
-      try {
-        const previous = settingsResult.getRowsJS()[0]?.[0];
-        if (typeof previous !== "string") {
-          throw new Error("Expected disabled_optimizers to be a string.");
-        }
-        previousOptimizers = previous;
-      } finally {
-        settingsResult.closeSync();
-      }
-      const disabled = [
-        ...new Set([...previousOptimizers.split(",").filter(Boolean), "top_n_window_elimination"]),
-      ].join(",");
-      (await connection.run(`SET disabled_optimizers=${parseValue(disabled)}`)).closeSync();
-    }
-    // Preserve UMAP's established candidate budget when self is included.
-    // Excluding self needs one extra result because HNSW normally returns it.
-    const candidateCount =
-      settings?.candidateCount ??
-      (options.includeSelf
-        ? Math.max(otherCount + 1, Math.min(neighborCount + 1, count - 1))
-        : Math.min(otherCount + 1, count));
-    const candidateDistanceFunction = cosineAsL2 ? "array_distance" : distanceFunction;
-    const query = `SELECT a.vertex AS source,b.vertex AS target,b.distance
-      FROM ${names.search} a,LATERAL (
-        SELECT vertex,${candidateDistanceFunction}(vec,a.vec) AS distance
-        FROM ${names.search} ORDER BY distance LIMIT ${candidateCount}
-      ) b`;
-    // Carry ids and scalar distances through the candidate relation. Recompute
-    // in DOUBLE against source rows to isolate ANN retrieval from precision.
-    const candidates = `SELECT q.source,q.target,${exactDistance} AS distance
-      FROM (${query}) q JOIN ${names.rows} a ON q.source=a.vertex
-      JOIN ${names.rows} b ON q.target=b.vertex WHERE q.source != q.target`;
-    const explanation = await connection.runAndReadAll(`EXPLAIN (FORMAT JSON) ${candidates}`);
-    let usesIndex: boolean;
-    try {
-      const plan = explanation.getRowsJS()[0]?.[1];
-      usesIndex = typeof plan === "string" && hasHnswIndexJoin(JSON.parse(plan));
-    } finally {
-      explanation.closeSync();
-    }
-    if (!usesIndex) {
-      if (count <= 1000) {
-        return await buildExactCandidates(connection, input, names, exactDistance, otherCount);
-      }
-      throw new Error("DuckDB could not use its vector index for neighbor search.");
-    }
-    await connection.run(`INSERT INTO ${names.candidates} ${candidates}`);
+    const plan = explanation.getRowsJS()[0]?.[1];
+    usesIndex = typeof plan === "string" && hasHnswIndexJoin(JSON.parse(plan));
   } finally {
-    if (previousOptimizers !== undefined) {
-      (
-        await connection.run(`SET disabled_optimizers=${parseValue(previousOptimizers)}`)
-      ).closeSync();
-    }
+    explanation.closeSync();
   }
+  if (!usesIndex) {
+    if (count <= 1000) {
+      return await buildExactCandidates(connection, input, names, exactDistance, otherCount);
+    }
+    throw new Error("DuckDB could not use its vector index for neighbor search.");
+  }
+  await connection.run(`INSERT INTO ${names.candidates} ${candidates}`);
 }
 
 function hasHnswIndexJoin(nodes: unknown): boolean {

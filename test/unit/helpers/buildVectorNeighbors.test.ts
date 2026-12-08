@@ -1,6 +1,6 @@
 import { test, expect } from "vite-plus/test";
 import { assertRejects } from "../../helpers/assertions.ts";
-import { DuckDBInstance, version } from "@duckdb/node-api";
+import { DuckDBInstance } from "@duckdb/node-api";
 
 import buildVectorNeighbors from "../../../src/helpers/buildVectorNeighbors.ts";
 
@@ -234,7 +234,7 @@ test("neighbors reject duplicate or noncontiguous positional identities", async 
   }
 });
 
-test("HNSW supports all-row self-inclusive neighborhoods and restores settings", async () => {
+test("HNSW supports all-row self-inclusive neighborhoods without changing optimizer settings", async () => {
   const db = await DuckDBInstance.create(":memory:");
   const connection = await db.connect();
   try {
@@ -271,7 +271,7 @@ test("HNSW supports all-row self-inclusive neighborhoods and restores settings",
         await connection.runAndReadAll("SELECT current_setting('disabled_optimizers')")
       ).getRowsJS()[0][0],
     ).toStrictEqual("filter_pushdown");
-    expect(settingsUpdates).toHaveLength(version().startsWith("v1.") ? 2 : 0);
+    expect(settingsUpdates).toHaveLength(0);
   } finally {
     connection.closeSync();
     db.closeSync();
