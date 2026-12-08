@@ -9249,6 +9249,12 @@ export default class SimpleTable extends Simple {
    * When a single writer overwrites an existing local CSV, the previous file
    * stays in place until the new export succeeds.
    *
+   * Use `partitionBy` to create a local Hive-partitioned dataset in a new
+   * directory. The `.csv`, `.json`, or `.parquet` suffix selects the file
+   * format. Partition columns are included in each file. DuckDB can also infer
+   * partition columns from directory names when reading the dataset, with its
+   * own names and inferred types. An empty table cannot be partitioned.
+   *
    * @example
    * ```ts
    * // Write data to a CSV file
@@ -9285,11 +9291,17 @@ export default class SimpleTable extends Simple {
    * // Write JSON data with dates formatted as ISO strings
    * await table.writeData("./output_dates.json", { formatDates: true });
    * ```
-   * @param file - The absolute path to the output file (e.g., `"./output.csv"`, `"./output.json"`).
+   * @example
+   * ```ts
+   * // Write Parquet files in directories such as orders.parquet/year=2025/month=1/.
+   * await table.writeData("./orders.parquet", { partitionBy: ["year", "month"] });
+   * ```
+   * @param file - The output file path or, with `partitionBy`, the path to a new dataset directory.
    * @param options - An optional object with configuration options:
    * @param options.compression - A boolean indicating whether to compress the output file. If `true`, CSV and JSON files will be compressed with GZIP, while Parquet files will use ZSTD. Defaults to `false`.
    * @param options.dataAsArrays - For JSON files only. If `true`, JSON files are written as a single object with arrays for each column (e.g., `{ "col1": [v1, v2], "col2": [v3, v4] }`) instead of an array of objects. This can reduce file size for web projects. You can use the `arraysToData` function from the [journalism-format library](https://nshiab.github.io/journalism-format/functions/arraysToData.html) to convert it back.
    * @param options.formatDates - For CSV and JSON files only. If `true`, date and timestamp columns will be formatted as ISO 8601 strings (e.g., `"2025-01-01T01:00:00.000Z"`). Defaults to `false`.
+   * @param options.partitionBy - Distinct column names in directory order. Requires a local `.csv`, `.json`, or `.parquet` path that does not exist. Omit `dataAsArrays` when partitioning JSON.
    * @returns A promise that resolves to the table, so methods can be chained.
    * @category File Operations
    */
@@ -9299,6 +9311,7 @@ export default class SimpleTable extends Simple {
       compression?: boolean;
       dataAsArrays?: boolean;
       formatDates?: boolean;
+      partitionBy?: string[];
     } = {},
   ): Promise<this> {
     await writeData(this, file, options);

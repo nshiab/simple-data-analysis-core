@@ -1,6 +1,8 @@
 import { test, expect } from "vite-plus/test";
 import { assertRejects } from "../../helpers/assertions.ts";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 
@@ -204,6 +206,143 @@ test("should write a compressed parquet file", async () => {
 
   expect(data).toStrictEqual(expectedData);
   await sdb.close();
+});
+
+test("writes Hive-partitioned Parquet with partition columns stored in each file", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = `${output}dotted.parent/orders's.parquet`;
+    const rows = [
+      { id: 1, year: 2025, 'region "code"': "a/b" },
+      { id: 2, year: 2025, 'region "code"': "002" },
+      { id: 3, year: 2026, 'region "code"': null },
+    ];
+    await sdb
+      .newTable()
+      .loadArray(rows, { columnTypes: { year: "INTEGER" } })
+      .writeData(file, {
+        partitionBy: ["year", 'region "code"'],
+      });
+    expect(readdirSync(join(file, "year=2025")).sort()).toEqual([
+      "region%20%22code%22=002",
+      "region%20%22code%22=a%2Fb",
+    ]);
+    expect(readdirSync(join(file, "year=2026"))).toEqual([
+      "region%20%22code%22=__HIVE_DEFAULT_PARTITION__",
+    ]);
+    expect(
+      await sdb.customQuery(
+        `SELECT * FROM read_parquet('${file.replaceAll("'", "''")}/**/*.parquet', hive_partitioning=false) ORDER BY id`,
+        { returnData: true },
+      ),
+    ).toStrictEqual(rows);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each(["csv", "json"] as const)(
+  "writes compressed partitioned %s with formatted dates",
+  async (format) => {
+    const sdb = new SimpleDB();
+    try {
+      const file = `${output}partitioned.${format}`;
+      const table = sdb.newTable().loadArray([{ day: new Date("2025-04-08T14:09:24.155Z") }]);
+      await table.writeData(file, { compression: true, formatDates: true, partitionBy: ["day"] });
+      const [partition] = readdirSync(file);
+      const [dataFile] = readdirSync(join(file, partition));
+      expect(dataFile.endsWith(`.${format}.gz`)).toBe(true);
+      const text = gunzipSync(readFileSync(join(file, partition, dataFile))).toString("utf8");
+      expect(text).toContain("2025-04-08T14:09:24.155Z");
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test("rejects an existing partitioned destination and incompatible options", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ year: 2025 }]);
+    const directory = `${output}existing.parquet`;
+    mkdirSync(directory);
+    writeFileSync(join(directory, "keep.txt"), "previous data");
+    await expect(table.writeData(directory, { partitionBy: ["year"] })).rejects.toThrow(
+      "already exists",
+    );
+    expect(readdirSync(directory)).toEqual(["keep.txt"]);
+    expect(readFileSync(join(directory, "keep.txt"), "utf8")).toBe("previous data");
+
+    await expect(
+      table.writeData(`${output}invalid.sqlite`, { partitionBy: ["year"] }),
+    ).rejects.toThrow("requires a local .csv, .json, or .parquet path");
+    await expect(
+      table.writeData(`${output}invalid.json`, { partitionBy: ["year"], dataAsArrays: true }),
+    ).rejects.toThrow("cannot combine partitionBy with dataAsArrays");
+    await expect(
+      table.writeData(`${output}invalid.parquet`, { partitionBy: ["year", "YEAR"] }),
+    ).rejects.toThrow("distinct column names");
+    await expect(table.writeData(`${output}invalid.parquet`, { partitionBy: [] })).rejects.toThrow(
+      "nonempty list",
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("cleans up partitioned exports that fail or have no rows", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const parent = `${output}failed-partitions`;
+    await sdb.customQuery(`
+      CREATE VIEW broken_partitions AS
+      SELECT i % 3 AS part, CASE WHEN i = 9999 THEN error('intentional partition write failure') ELSE i END AS value
+      FROM range(10000) AS rows(i)
+    `);
+    const broken = sdb.newTable("broken_partitions");
+    await expect(
+      broken.writeData(`${parent}/broken.parquet`, { partitionBy: ["part"] }),
+    ).rejects.toThrow("intentional partition write failure");
+    const empty = sdb
+      .newTable()
+      .loadArray([{ part: 1 }])
+      .filter("FALSE");
+    await expect(
+      empty.writeData(`${parent}/empty.parquet`, { partitionBy: ["part"] }),
+    ).rejects.toThrow("empty table");
+    expect(readdirSync(parent)).toEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("publishes only one complete dataset when writes race for a new path", async () => {
+  const first = new SimpleDB();
+  const second = new SimpleDB();
+  try {
+    const parent = `${output}racing-partitions`;
+    const file = `${parent}/result.parquet`;
+    const outcomes = await Promise.allSettled([
+      first
+        .newTable()
+        .loadArray([{ part: "a" }, { part: "b" }])
+        .writeData(file, { partitionBy: ["part"] }),
+      second
+        .newTable()
+        .loadArray([{ part: "c" }, { part: "d" }])
+        .writeData(file, { partitionBy: ["part"] }),
+    ]);
+    expect(outcomes.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    const reason: unknown = outcomes.find((outcome) => outcome.status === "rejected")?.reason;
+    expect(reason).toBeInstanceOf(Error);
+    expect((reason as Error).message).toContain("already exists");
+    expect(readdirSync(parent)).toEqual(["result.parquet"]);
+    expect(readdirSync(file).sort()).toEqual(
+      outcomes[0].status === "fulfilled" ? ["part=a", "part=b"] : ["part=c", "part=d"],
+    );
+  } finally {
+    await Promise.all([first.close(), second.close()]);
+  }
 });
 
 test("should write a file at the root", async () => {
