@@ -2372,7 +2372,6 @@ export default class SimpleTable extends Simple {
       kind: "fusable",
       method: "cleanColumnNames()",
       parameters: {},
-      // The schema provides the column names to clean.
       needsSchema: true,
       buildSelect: (input, schema) =>
         `SELECT * RENAME (${Object.keys(schema)

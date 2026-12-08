@@ -15,7 +15,6 @@ function polygonCoordinates(geometry: GeoGeometry | null): number[][][][] {
 
 function readPolygonExport(file: string) {
   // Older snapshots may wrap the polygon parts in a GeometryCollection.
-  // Compare every coordinate and feature property across both export forms.
   const data = JSON.parse(readFileSync(file, "utf-8")) as GeoObject;
   if (data.type !== "FeatureCollection") throw new Error("Expected a FeatureCollection.");
   return {

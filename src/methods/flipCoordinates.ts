@@ -10,8 +10,6 @@ export default function flipCoordinates(simpleTable: SimpleTable, column?: strin
     parameters: { column },
     needsSchema: true,
     needsSpatial: true,
-    // The cast pins the geometry column back to its existing type, so the
-    // schema is unchanged.
     preservesSchema: true,
     buildSelect: (input, types) => {
       const col = column ?? findGeoColumnFromSchema(types, "flipCoordinates()", simpleTable.name);

@@ -45,7 +45,6 @@ export default function wrapString(str: string, maxWidth: number, wordWrap = tru
   }
 
   if (!wordWrap) {
-    // Simple grapheme-based wrapping
     const lines: string[] = [];
     for (let i = 0; i < graphemes.length; i += maxWidth) {
       lines.push(graphemes.slice(i, i + maxWidth).join(""));
@@ -53,7 +52,6 @@ export default function wrapString(str: string, maxWidth: number, wordWrap = tru
     return lines.join("\n");
   }
 
-  // Word-aware wrapping
   const lines: string[] = [];
   let currentLine = "";
   let currentWidth = 0;
@@ -63,16 +61,13 @@ export default function wrapString(str: string, maxWidth: number, wordWrap = tru
   for (const word of words) {
     const wordGraphemes = splitGraphemes(word);
     const wordWidth = wordGraphemes.length;
-    // If adding this word would exceed maxWidth
     if (currentWidth + wordWidth > maxWidth) {
-      // If current line is not empty, save it
       if (currentLine.length > 0) {
         lines.push(currentLine.trimEnd());
         currentLine = "";
         currentWidth = 0;
       }
 
-      // If the word itself is longer than maxWidth, break it
       if (wordWidth > maxWidth) {
         for (let i = 0; i < wordWidth; i += maxWidth) {
           const chunk = wordGraphemes.slice(i, i + maxWidth).join("");
@@ -93,7 +88,6 @@ export default function wrapString(str: string, maxWidth: number, wordWrap = tru
     }
   }
 
-  // Add any remaining text
   if (currentLine.length > 0) {
     lines.push(currentLine.trimEnd());
   }

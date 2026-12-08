@@ -162,7 +162,7 @@ async function buildHnswCandidates(
   const cosineAsL2 = options.metric === "cosine" && settings?.cosineAsL2;
   // Euclidean distance on unit vectors has the same mathematical ordering as
   // cosine. Computing differences avoids FLOAT dot-product cancellation for
-  // near-collinear vectors; final metric distances still use source DOUBLEs.
+  // near-collinear vectors.
   const searchVector = cosineAsL2
     ? "list_transform(vec, lambda x : x/sqrt(array_inner_product(vec,vec)))"
     : "vec";
@@ -197,8 +197,8 @@ async function buildHnswCandidates(
       SELECT vertex,${candidateDistanceFunction}(vec,a.vec) AS distance
       FROM ${names.search} ORDER BY distance LIMIT ${candidateCount}
     ) b`;
-  // Carry ids and scalar distances through the candidate relation. Recompute
-  // in DOUBLE against source rows to isolate ANN retrieval from precision.
+  // HNSW finds candidates using FLOAT vectors. Recompute their distances
+  // from the original DOUBLE vectors to preserve precision.
   const candidates = `SELECT q.source,q.target,${exactDistance} AS distance
     FROM (${query}) q JOIN ${names.rows} a ON q.source=a.vertex
     JOIN ${names.rows} b ON q.target=b.vertex WHERE q.source != q.target`;

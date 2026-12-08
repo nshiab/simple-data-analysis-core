@@ -120,7 +120,6 @@ export default function formatNumber(
     ...options,
   };
 
-  // Handle abbreviation (K/M/B/T)
   let abbreviation = "";
   if (mergedOptions.abbreviation && number !== 0) {
     const abbreviations = ["", "K", "M", "B", "T"];
@@ -129,7 +128,6 @@ export default function formatNumber(
     number = number / Math.pow(10, index * 3);
   }
 
-  // Round if needed
   if (
     typeof mergedOptions.decimals === "number" ||
     typeof mergedOptions.significantDigits === "number"

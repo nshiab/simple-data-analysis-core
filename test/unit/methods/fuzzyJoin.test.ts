@@ -373,7 +373,6 @@ test("should store result in a new table when outputTable is a string", async ()
     { id: 4, name: "David Jones", personId: null, standardName: null },
   ]);
 
-  // Original tables should be unchanged
   expect(await peopleA.getData()).toStrictEqual([
     { id: 1, name: "Alice Smith" },
     { id: 2, name: "Bob Johnson" },
@@ -413,7 +412,6 @@ test("should store result in a new auto-named table when outputTable is true", a
     { id: 4, name: "David Jones", personId: null, standardName: null },
   ]);
 
-  // peopleA should be unchanged (original table)
   expect(await peopleA.getData()).toStrictEqual([
     { id: 1, name: "Alice Smith" },
     { id: 2, name: "Bob Johnson" },
@@ -536,13 +534,11 @@ test("should be lossless for all methods with justNames.csv", async () => {
     tB.loadData("test/data/files/justNames.csv");
     tB.renameColumns({ landlordNames: "landlordNames_B" });
 
-    // Every row should match itself at threshold 100
     tA.fuzzyJoin(tB, "landlordNames", "landlordNames_B", 100, {
       method,
     });
 
     const data = await tA.getData();
-    // Verify that every row matched itself
     for (const row of data) {
       const matchFound = data.some(
         (d) => d.landlordNames === row.landlordNames && d.landlordNames_B === row.landlordNames,
