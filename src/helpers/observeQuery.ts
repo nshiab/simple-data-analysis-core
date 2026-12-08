@@ -26,9 +26,13 @@ export default async function observeQuery(
       const explain = `EXPLAIN ${query}`;
       const result =
         values.length === 0 ? await connection.run(explain) : await connection.run(explain, values);
-      const rows = await result.getRowsJS();
-      const plan = rows.map((row) => stringifyUnknown(row[1] ?? row[0] ?? "")).join("\n");
-      console.log(`EXPLAIN ${query}\n${plan}`);
+      try {
+        const rows = await result.getRowsJS();
+        const plan = rows.map((row) => stringifyUnknown(row[1] ?? row[0] ?? "")).join("\n");
+        console.log(`EXPLAIN ${query}\n${plan}`);
+      } finally {
+        result.closeSync();
+      }
     } catch (error) {
       console.warn(
         `SDA: Could not explain the following SQL; executing it normally.\n${query}\n${String(

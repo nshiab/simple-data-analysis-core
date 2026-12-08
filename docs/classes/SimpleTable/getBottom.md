@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.26**](../../index.md)
+[**Simple Data Analysis Core v2.1.28**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getBottom**(`count`, `options?`): `Promise`\<`object`[]\>
 
-Defined in: [src/class/SimpleTable.ts:8022](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.26/src/class/SimpleTable.ts#L8022)
+Defined in: [src/class/SimpleTable.ts:8027](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L8027)
 
 Returns the bottom `n` rows of the table, optionally filtered by SQL conditions.
 By default, the last row will be returned first. To preserve the original order, use the `originalOrder` option.

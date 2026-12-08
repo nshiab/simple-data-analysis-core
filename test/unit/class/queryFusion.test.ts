@@ -734,7 +734,7 @@ test("explainSQL logs a plan for a fused statement without changing its result",
   await sdb.close();
 });
 
-test("explainSQL skips unsupported statements and never blocks valid SQL", async () => {
+test("explainSQL warns and executes valid SQL when explaining it fails", async () => {
   const sdb = new SimpleDB({ explainSQL: true });
   const warnings: string[] = [];
   const originalWarn = console.warn;
@@ -744,23 +744,23 @@ test("explainSQL skips unsupported statements and never blocks valid SQL", async
     await sdb.start();
     expect(warnings).toStrictEqual([]);
 
-    // DuckDB executes CREATE TEMPORARY SECRET but does not support prefixing
-    // it with EXPLAIN. The explanation warning must not block execution.
-    await sdb.customQuery(
-      `CREATE TEMPORARY SECRET issue86_secret (TYPE S3, KEY_ID 'x', SECRET 'y')`,
-    );
+    const connection = sdb.connection;
+    assert(connection !== undefined);
+    const run = connection.run.bind(connection);
+    connection.run = (sql, ...args) => {
+      if (sql.startsWith("EXPLAIN ")) return Promise.reject(new Error("Injected EXPLAIN failure"));
+      return run(sql, ...args);
+    };
+
+    const rows = await sdb.customQuery("SELECT 42 AS value", { returnData: true });
+    expect(rows).toStrictEqual([{ value: 42 }]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("executing it normally");
+    expect(warnings[0]).toContain("Injected EXPLAIN failure");
   } finally {
     console.warn = originalWarn;
+    await sdb.close();
   }
-
-  expect(warnings.length).toStrictEqual(1);
-  assert(warnings[0].includes("executing it normally"));
-  const secrets = await sdb.customQuery(
-    `SELECT name FROM duckdb_secrets() WHERE name = 'issue86_secret'`,
-    { returnData: true },
-  );
-  expect(secrets).toStrictEqual([{ name: "issue86_secret" }]);
-  await sdb.close();
 });
 
 test("close() executes queued methods before cleaning up", async () => {

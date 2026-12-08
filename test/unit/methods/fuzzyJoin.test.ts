@@ -31,7 +31,6 @@ test("should preserve every repeated-value match across scorers, thresholds and 
       queries.push(query);
       return original(query, ...args);
     };
-    await sdb.customQuery("INSTALL rapidfuzz FROM community; LOAD rapidfuzz");
     const q = quoteIdentifier;
     for (const method of [
       "ratio",
@@ -50,11 +49,6 @@ test("should preserve every repeated-value match across scorers, thresholds and 
             threshold,
             { decimals: 2, prefilterPrefixLength: prefix },
           );
-          await sdb.customQuery(`CREATE OR REPLACE TABLE expected AS
-            SELECT l.*, r.*${
-              similarityColumn ? `, ${scoreExpression} AS ${q(similarityColumn)}` : ""
-            }
-            FROM ${q(left.name)} l LEFT JOIN ${q(right.name)} r ON ${condition}`);
           const output = await left
             .fuzzyJoin(right, leftColumn, rightColumn, threshold, {
               method,
@@ -63,6 +57,11 @@ test("should preserve every repeated-value match across scorers, thresholds and 
               outputTable: "joined",
             })
             .run();
+          await sdb.customQuery(`CREATE OR REPLACE TABLE expected AS
+            SELECT l.*, r.*${
+              similarityColumn ? `, ${scoreExpression} AS ${q(similarityColumn)}` : ""
+            }
+            FROM ${q(left.name)} l LEFT JOIN ${q(right.name)} r ON ${condition}`);
           expect(
             (
               await sdb.connection!.runAndReadAll(`
@@ -330,6 +329,22 @@ test("should restrict comparisons with prefilterPrefixLength", async () => {
   await sdb.close();
 });
 
+test("should score accented text with host-based RapidFuzz installation", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("SET allow_extension_repositories = 'hosts_only'");
+    const left = sdb.newTable().loadArray([{ label: "café" }]);
+    const right = sdb.newTable().loadArray([{ candidate: "cafe" }]);
+    const result = await left
+      .fuzzyJoin(right, "label", "candidate", 0, { similarityColumn: "score" })
+      .getData();
+
+    expect(result).toStrictEqual([{ label: "café", candidate: "cafe", score: 75 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should store result in a new table when outputTable is a string", async () => {
   const sdb = new SimpleDB();
   const peopleA = sdb.newTable("peopleA");
@@ -358,7 +373,6 @@ test("should store result in a new table when outputTable is a string", async ()
     { id: 4, name: "David Jones", personId: null, standardName: null },
   ]);
 
-  // Original tables should be unchanged
   expect(await peopleA.getData()).toStrictEqual([
     { id: 1, name: "Alice Smith" },
     { id: 2, name: "Bob Johnson" },
@@ -398,7 +412,6 @@ test("should store result in a new auto-named table when outputTable is true", a
     { id: 4, name: "David Jones", personId: null, standardName: null },
   ]);
 
-  // peopleA should be unchanged (original table)
   expect(await peopleA.getData()).toStrictEqual([
     { id: 1, name: "Alice Smith" },
     { id: 2, name: "Bob Johnson" },
@@ -521,13 +534,11 @@ test("should be lossless for all methods with justNames.csv", async () => {
     tB.loadData("test/data/files/justNames.csv");
     tB.renameColumns({ landlordNames: "landlordNames_B" });
 
-    // Every row should match itself at threshold 100
     tA.fuzzyJoin(tB, "landlordNames", "landlordNames_B", 100, {
       method,
     });
 
     const data = await tA.getData();
-    // Verify that every row matched itself
     for (const row of data) {
       const matchFound = data.some(
         (d) => d.landlordNames === row.landlordNames && d.landlordNames_B === row.landlordNames,

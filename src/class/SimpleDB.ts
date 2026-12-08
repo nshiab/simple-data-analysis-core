@@ -366,6 +366,8 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * Existing tables and SDA index metadata are restored on first use. The
    * `__sda` schema is reserved for versioned SDA metadata. SQLite files can be
    * imported with `loadDB()` but cannot be used as the persistent database.
+   * Newly created database files use the latest storage format supported by
+   * the bundled DuckDB version.
    *
    * @example
    * ```ts
@@ -476,6 +478,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
         "readOnly requires an existing database file and cannot be combined with overwrite.",
       );
     }
+    const databaseOptions: Record<string, string> = {};
     if (this.file !== ":memory:") {
       if (getDbFileType(this.file) !== "duckdb") {
         throw new Error(
@@ -490,13 +493,17 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
         // A WAL belongs to the database being explicitly replaced.
         rmSync(`${this.file}.wal`, { force: true });
       }
-      if (!this.readOnly) createDirectory(this.file);
+      if (this.readOnly) {
+        databaseOptions.access_mode = "READ_ONLY";
+      } else {
+        createDirectory(this.file);
+        if (!existsSync(this.file)) {
+          databaseOptions.storage_compatibility_version = "latest";
+        }
+      }
     }
 
-    this.db = await DuckDBInstance.create(
-      this.file,
-      this.readOnly ? { access_mode: "READ_ONLY" } : {},
-    );
+    this.db = await DuckDBInstance.create(this.file, databaseOptions);
     this.connection = await this.db.connect();
 
     // Keep temporal parsing, extraction, and serialization deterministic
@@ -926,7 +933,8 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * Exports a snapshot of the current database after executing pending work.
    * Does not change the working database or where subsequent changes persist.
    * DuckDB outputs (`.db` and `.duckdb`) preserve database objects and embed SDA
-   * index definitions in the reserved `__sda` schema.
+   * index definitions in the reserved `__sda` schema. They use the latest storage
+   * format supported by the bundled DuckDB version.
    *
    * SQLite output (`.sqlite`) materializes main-schema tables and views as
    * tables. It does not preserve DuckDB schemas, indexes, constraints, or SDA

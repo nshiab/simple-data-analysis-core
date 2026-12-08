@@ -38,7 +38,8 @@ type NeighborOptions = {
  *
  * `neighborCount` is the number of rows produced per source. When `includeSelf`
  * is true, the source is rank 0 and consumes one of those rows. Otherwise all
- * rows are other points. Ranks are zero-based and ties use target id order.
+ * rows are other points. Ranks are zero-based and ties among retrieved
+ * candidates use target id order.
  * Input rows have unique contiguous `vertex` ids from 0 through count-1 and
  * validated, non-null, fixed-size DOUBLE `vec` values. Cosine preparation may
  * rescale this private vec column, preserving direction.
@@ -161,9 +162,9 @@ async function buildHnswCandidates(
   const cosineAsL2 = options.metric === "cosine" && settings?.cosineAsL2;
   // Euclidean distance on unit vectors has the same mathematical ordering as
   // cosine. Computing differences avoids FLOAT dot-product cancellation for
-  // near-collinear vectors; final metric distances still use source DOUBLEs.
+  // near-collinear vectors.
   const searchVector = cosineAsL2
-    ? "list_transform(vec,x -> x/sqrt(array_inner_product(vec,vec)))"
+    ? "list_transform(vec, lambda x : x/sqrt(array_inner_product(vec,vec)))"
     : "vec";
   const previousThreads = Number(
     (await connection.runAndReadAll("SELECT current_setting('threads')")).getRowsJS()[0][0],
@@ -183,46 +184,52 @@ async function buildHnswCandidates(
       await connection.run(`SET threads=${previousThreads}`);
     }
   }
-  const previous = (
-    await connection.runAndReadAll("SELECT current_setting('disabled_optimizers')")
-  ).getRowsJS()[0][0];
-  if (typeof previous !== "string") throw new Error("Expected disabled_optimizers to be a string.");
-  const disabled = [
-    ...new Set([...previous.split(",").filter(Boolean), "top_n_window_elimination"]),
-  ].join(",");
+  // Preserve UMAP's established candidate budget when self is included.
+  // Excluding self needs one extra result because HNSW normally returns it.
+  const candidateCount =
+    settings?.candidateCount ??
+    (options.includeSelf
+      ? Math.max(otherCount + 1, Math.min(neighborCount + 1, count - 1))
+      : Math.min(otherCount + 1, count));
+  const candidateDistanceFunction = cosineAsL2 ? "array_distance" : distanceFunction;
+  const query = `SELECT a.vertex AS source,b.vertex AS target,b.distance
+    FROM ${names.search} a,LATERAL (
+      SELECT vertex,${candidateDistanceFunction}(vec,a.vec) AS distance
+      FROM ${names.search} ORDER BY distance LIMIT ${candidateCount}
+    ) b`;
+  // HNSW finds candidates using FLOAT vectors. Recompute their distances
+  // from the original DOUBLE vectors to preserve precision.
+  const candidates = `SELECT q.source,q.target,${exactDistance} AS distance
+    FROM (${query}) q JOIN ${names.rows} a ON q.source=a.vertex
+    JOIN ${names.rows} b ON q.target=b.vertex WHERE q.source != q.target`;
+  const explanation = await connection.runAndReadAll(`EXPLAIN (FORMAT JSON) ${candidates}`);
+  let usesIndex: boolean;
   try {
-    await connection.run(`SET disabled_optimizers='${disabled.replaceAll("'", "''")}'`);
-    // Preserve UMAP's established candidate budget when self is included.
-    // Excluding self needs one extra result because HNSW normally returns it.
-    const candidateCount =
-      settings?.candidateCount ??
-      (options.includeSelf
-        ? Math.max(otherCount + 1, Math.min(neighborCount + 1, count - 1))
-        : Math.min(otherCount + 1, count));
-    const candidateDistanceFunction = cosineAsL2 ? "array_distance" : distanceFunction;
-    const query = `SELECT a.vertex AS source,b.vertex AS target,b.distance
-      FROM ${names.search} a,LATERAL (
-        SELECT vertex,${candidateDistanceFunction}(vec,a.vec) AS distance
-        FROM ${names.search} ORDER BY distance LIMIT ${candidateCount}
-      ) b`;
-    // Carry ids and scalar distances through the candidate relation. Recompute
-    // in DOUBLE against source rows to isolate ANN retrieval from precision.
-    const candidates = `SELECT q.source,q.target,${exactDistance} AS distance
-      FROM (${query}) q JOIN ${names.rows} a ON q.source=a.vertex
-      JOIN ${names.rows} b ON q.target=b.vertex WHERE q.source != q.target`;
-    const plan = JSON.stringify(
-      (await connection.runAndReadAll(`EXPLAIN ${candidates}`)).getRowsJS(),
-    );
-    if (!plan.includes("HNSW_INDEX_JOIN")) {
-      if (count <= 1000) {
-        return await buildExactCandidates(connection, input, names, exactDistance, otherCount);
-      }
-      throw new Error("DuckDB could not use its vector index for neighbor search.");
-    }
-    await connection.run(`INSERT INTO ${names.candidates} ${candidates}`);
+    const plan = explanation.getRowsJS()[0]?.[1];
+    usesIndex = typeof plan === "string" && hasHnswIndexJoin(JSON.parse(plan));
   } finally {
-    await connection.run(`SET disabled_optimizers='${previous.replaceAll("'", "''")}'`);
+    explanation.closeSync();
   }
+  if (!usesIndex) {
+    if (count <= 1000) {
+      return await buildExactCandidates(connection, input, names, exactDistance, otherCount);
+    }
+    throw new Error("DuckDB could not use its vector index for neighbor search.");
+  }
+  await connection.run(`INSERT INTO ${names.candidates} ${candidates}`);
+}
+
+function hasHnswIndexJoin(nodes: unknown): boolean {
+  return (
+    Array.isArray(nodes) &&
+    nodes.some(
+      (node: unknown) =>
+        typeof node === "object" &&
+        node !== null &&
+        (("name" in node && node.name === "HNSW_INDEX_JOIN") ||
+          ("children" in node && hasHnswIndexJoin(node.children))),
+    )
+  );
 }
 
 async function buildExactCandidates(

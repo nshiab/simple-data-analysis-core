@@ -104,7 +104,7 @@ test("should clone a column with a category", async () => {
 
   await sdb.close();
 });
-test("should clone a column with a positive offset when working with many rows", async () => {
+test("should clone a column with a negative offset when working with many rows", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("data");
   table.loadData("test/data/files/rents.csv");
@@ -791,7 +791,7 @@ test("should clone a column with a positive offset when working with many rows",
     [key: string]: string | number | boolean | Date | null;
   }[]);
 });
-test("should clone a column with a negative offset when working with many rows", async () => {
+test("should clone a column with a positive offset when working with many rows", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("data");
   table.loadData("test/data/files/rents.csv");

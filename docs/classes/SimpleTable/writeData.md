@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.26**](../../index.md)
+[**Simple Data Analysis Core v2.1.28**](../../index.md)
 
 ***
 
@@ -8,12 +8,16 @@
 
 > **writeData**(`file`, `options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:9290](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.26/src/class/SimpleTable.ts#L9290)
+Defined in: [src/class/SimpleTable.ts:9300](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L9300)
 
 Writes the table's data to a file in various formats (CSV, JSON, Parquet, DuckDB, SQLite).
 Tables with geometry columns must use `writeGeoData()` instead.
 If the specified path does not exist, it will be created.
 In CSV files, `NULL` values become empty fields, while numeric zero remains numeric (e.g., `0.0`).
+DuckDB files use the latest storage format supported by the bundled DuckDB version.
+
+When a single writer overwrites an existing local CSV, the previous file
+stays in place until the new export succeeds.
 
 ## Parameters
 

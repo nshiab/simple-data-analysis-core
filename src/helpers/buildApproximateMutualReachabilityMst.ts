@@ -172,8 +172,8 @@ export async function repairApproximateConnectivity(
       // the appropriate search geometry for cosine.
       const vector =
         options.metric === "cosine"
-          ? `list_transform(r.vec,x -> x/sqrt(array_inner_product(r.vec,r.vec)))::DOUBLE[${dimensions}]`
-          : `list_transform(r.vec,x -> x/scale.maximum)::DOUBLE[${dimensions}]`;
+          ? `list_transform(r.vec, lambda x : x/sqrt(array_inner_product(r.vec,r.vec)))::DOUBLE[${dimensions}]`
+          : `list_transform(r.vec, lambda x : x/scale.maximum)::DOUBLE[${dimensions}]`;
       await connection.run(
         `CREATE OR REPLACE TEMP TABLE ${quoted.representatives} AS
         WITH projected AS (
@@ -182,7 +182,7 @@ export async function repairApproximateConnectivity(
               ",",
             )}]::DOUBLE[${dimensions}]) AS position
           FROM ${quoted.rows} r JOIN ${quoted.components} c USING(vertex)
-          CROSS JOIN (SELECT greatest(1,max(list_max(list_transform(vec,x -> abs(x))))) AS maximum FROM ${quoted.rows}) scale
+          CROSS JOIN (SELECT greatest(1,max(list_max(list_transform(vec, lambda x : abs(x))))) AS maximum FROM ${quoted.rows}) scale
         ), ordered AS (
           SELECT *,lag(component) OVER w AS previous_component,
             lead(component) OVER w AS next_component,
@@ -260,14 +260,18 @@ async function readComponents(
     size[a] += size[b];
   };
   const result = await connection.stream(`SELECT source,target FROM ${edges}`);
-  while (true) {
-    const chunk = await result.fetchChunk();
-    if (!chunk || chunk.rowCount === 0) break;
-    const sources = chunk.getColumnVector(0);
-    const targets = chunk.getColumnVector(1);
-    for (let row = 0; row < chunk.rowCount; row++) {
-      union(Number(sources.getItem(row)), Number(targets.getItem(row)));
+  try {
+    while (true) {
+      const chunk = await result.fetchChunk();
+      if (!chunk || chunk.rowCount === 0) break;
+      const sources = chunk.getColumnVector(0);
+      const targets = chunk.getColumnVector(1);
+      for (let row = 0; row < chunk.rowCount; row++) {
+        union(Number(sources.getItem(row)), Number(targets.getItem(row)));
+      }
     }
+  } finally {
+    result.closeSync();
   }
   const minimum = new Map<number, number>();
   for (let vertex = 0; vertex < count; vertex++) {

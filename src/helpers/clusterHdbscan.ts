@@ -42,44 +42,48 @@ export default async function clusterHdbscan(
 async function readMst(connection: DuckDBConnection, mst: string, count: number): Promise<Edge[]> {
   const edges: Edge[] = [];
   const result = await connection.stream(`SELECT source,target,distance FROM ${mst}`);
-  while (true) {
-    const chunk = await result.fetchChunk();
-    if (!chunk || chunk.rowCount === 0) break;
-    const sources = chunk.getColumnVector(0);
-    const targets = chunk.getColumnVector(1);
-    const distances = chunk.getColumnVector(2);
-    for (let row = 0; row < chunk.rowCount; row++) {
-      const rawSource = sources.getItem(row);
-      const rawTarget = targets.getItem(row);
-      const rawDistance = distances.getItem(row);
-      if (
-        rawSource === null ||
-        rawSource === undefined ||
-        rawTarget === null ||
-        rawTarget === undefined ||
-        rawDistance === null ||
-        rawDistance === undefined
-      ) {
-        throw new Error("HDBSCAN mutual-reachability MST contains an invalid edge.");
+  try {
+    while (true) {
+      const chunk = await result.fetchChunk();
+      if (!chunk || chunk.rowCount === 0) break;
+      const sources = chunk.getColumnVector(0);
+      const targets = chunk.getColumnVector(1);
+      const distances = chunk.getColumnVector(2);
+      for (let row = 0; row < chunk.rowCount; row++) {
+        const rawSource = sources.getItem(row);
+        const rawTarget = targets.getItem(row);
+        const rawDistance = distances.getItem(row);
+        if (
+          rawSource === null ||
+          rawSource === undefined ||
+          rawTarget === null ||
+          rawTarget === undefined ||
+          rawDistance === null ||
+          rawDistance === undefined
+        ) {
+          throw new Error("HDBSCAN mutual-reachability MST contains an invalid edge.");
+        }
+        const source = Number(rawSource);
+        const target = Number(rawTarget);
+        const distance = Number(rawDistance);
+        if (
+          !Number.isSafeInteger(source) ||
+          source < 0 ||
+          source >= count ||
+          !Number.isSafeInteger(target) ||
+          target < 0 ||
+          target >= count ||
+          source === target ||
+          !Number.isFinite(distance) ||
+          distance < 0
+        ) {
+          throw new Error("HDBSCAN mutual-reachability MST contains an invalid edge.");
+        }
+        edges.push({ source, target, distance });
       }
-      const source = Number(rawSource);
-      const target = Number(rawTarget);
-      const distance = Number(rawDistance);
-      if (
-        !Number.isSafeInteger(source) ||
-        source < 0 ||
-        source >= count ||
-        !Number.isSafeInteger(target) ||
-        target < 0 ||
-        target >= count ||
-        source === target ||
-        !Number.isFinite(distance) ||
-        distance < 0
-      ) {
-        throw new Error("HDBSCAN mutual-reachability MST contains an invalid edge.");
-      }
-      edges.push({ source, target, distance });
     }
+  } finally {
+    result.closeSync();
   }
   if (edges.length !== count - 1) {
     throw new Error(

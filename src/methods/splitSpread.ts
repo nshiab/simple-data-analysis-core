@@ -68,7 +68,6 @@ async function executeSplitSpread(
       const minParts = partsResult[0].min_parts as number;
 
       if (maxParts > partCount) {
-        // Get the first 5 rows with more parts than expected
         const problematicRows = await queryDB(
           simpleTable,
           `SELECT ${quoteIdentifier(column)}

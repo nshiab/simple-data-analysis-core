@@ -265,7 +265,7 @@ test("native distance evaluation preserves identity in 32 dimensions", async () 
     const dimensions = 32;
     const observations = 2 * dimensions;
     await connection.run(`CREATE TEMP TABLE prepared AS SELECT i AS row_id,
-      list_transform(range(${dimensions}), feature ->
+      list_transform(range(${dimensions}), lambda feature :
         CASE WHEN feature = i // 2 THEN CASE WHEN i % 2 = 0 THEN 1 ELSE -1 END ELSE 0 END
       )::DOUBLE[${dimensions}] AS vec FROM range(${observations}) source(i)`);
     const model = await computeCovariance(connection, {

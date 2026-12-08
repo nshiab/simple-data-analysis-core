@@ -65,7 +65,6 @@ export default function printTable(
   const maxColumnWidth = options?.maxColumnWidth ?? 75;
   const minColumnWidth = options?.minColumnWidth ?? 3;
 
-  // Helper function to format values for display
   const formatValue = (value: unknown): string => {
     if (value instanceof LogValue) return value.text;
     if (value instanceof Date) {
@@ -74,7 +73,6 @@ export default function printTable(
     return String(value);
   };
 
-  // Get all column names
   const columns = Object.keys(data[0]);
 
   if (columns.length === 0) {
@@ -82,15 +80,12 @@ export default function printTable(
     return;
   }
 
-  // Single pass: calculate column widths and prepare wrapped data.
-  // First, seed widths from header names.
   const columnWidths: { [key: string]: number } = {};
   for (const col of columns) {
     columnWidths[col] = Math.max(...col.split("\n").map((line) => splitGraphemes(line).length));
   }
 
-  // Format every cell, track the longest raw line per column, and
-  // store the formatted strings for the wrapping step that follows.
+  // Format each cell once and reuse its text when wrapping.
   const formattedData: string[][] = [];
   for (const row of data) {
     const formattedRow: string[] = [];
@@ -99,7 +94,6 @@ export default function printTable(
       const value = formatValue(row[col]);
       formattedRow.push(value);
 
-      // Track longest line (handles embedded newlines)
       const lines = value.split("\n");
       let longestLine = 0;
       for (const line of lines) {
@@ -113,7 +107,6 @@ export default function printTable(
     formattedData.push(formattedRow);
   }
 
-  // Apply min/max constraints
   for (const col of columns) {
     columnWidths[col] = Math.min(Math.max(columnWidths[col], minColumnWidth), maxColumnWidth);
   }
@@ -144,7 +137,6 @@ export default function printTable(
     null: "\x1b[90m", // grey
   };
 
-  // Helper function to get color for a value based on its actual JavaScript type
   const getColorForValue = (value: unknown, isTypeRow: boolean): string => {
     if (isTypeRow) return colors.grey;
     if (value instanceof LogValue) return colors[value.category];
@@ -155,27 +147,21 @@ export default function printTable(
     return colors.string;
   };
 
-  // Helper function to create a horizontal border line with column junctions
   const createBorderLine = (left: string, middle: string, right: string) => {
     const segments = columns.map((col) => "─".repeat(columnWidths[col] + 2));
     return colors.grey + left + segments.join(middle) + right + colors.reset;
   };
 
-  // Helper function to create a separator line
   const createSeparator = () => createBorderLine("├", "┼", "┤");
 
-  // Helper function to create the top border
   const createTopBorder = () => createBorderLine("┌", "┬", "┐");
 
-  // Helper function to create the bottom border
   const createBottomBorder = () => createBorderLine("└", "┴", "┘");
 
-  // Helper function to pad a string to a specific width
   const pad = (str: string, width: number) => {
     return str + " ".repeat(Math.max(0, width - splitGraphemes(str).length));
   };
 
-  // Print top border
   console.log(createTopBorder());
 
   // Print each header line in bold, padding shorter headers to the same height.
@@ -199,7 +185,6 @@ export default function printTable(
     );
   }
 
-  // Detect if any row has word wrapping (spans multiple lines)
   let hasWordWrapping = false;
   for (const wrappedRow of wrappedData) {
     for (const col of columns) {
@@ -217,13 +202,11 @@ export default function printTable(
     console.log(createSeparator());
   }
 
-  // Print data rows
   for (let i = 0; i < wrappedData.length; i++) {
     const wrappedRow = wrappedData[i];
     const originalRow = data[i];
     const isTypeRow = i === options?.typesRowIndex;
 
-    // Find the maximum number of lines in this row
     let maxLines = 1;
     for (const col of columns) {
       if (wrappedRow[col].length > maxLines) {
@@ -231,7 +214,6 @@ export default function printTable(
       }
     }
 
-    // Print each line of this row
     for (let lineIdx = 0; lineIdx < maxLines; lineIdx++) {
       const lineParts = columns.map((col) => {
         const lines = wrappedRow[col];
@@ -259,6 +241,5 @@ export default function printTable(
     }
   }
 
-  // Print bottom border
   console.log(createBottomBorder());
 }
