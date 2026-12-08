@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.27**](../../index.md)
+[**Simple Data Analysis Core v2.1.28**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **lower**(`columns`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5196](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L5196)
+Defined in: [src/class/SimpleTable.ts:5199](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L5199)
 
 Converts string values in the specified columns to lowercase.
 

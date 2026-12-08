@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.27**](../../index.md)
+[**Simple Data Analysis Core v2.1.28**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **close**(`options?`): `Promise`\<[`SimpleDB`](../SimpleDB.md)\<[`SimpleTable`](../SimpleTable.md)\>\>
 
-Defined in: [src/class/SimpleDB.ts:1033](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleDB.ts#L1033)
+Defined in: [src/class/SimpleDB.ts:1041](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleDB.ts#L1041)
 
 Executes pending transformations, saves SDA metadata for writable persistent
 databases, and closes the connection and instance. Also cleans up temporary

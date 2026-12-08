@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.27**](../../index.md)
+[**Simple Data Analysis Core v2.1.28**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logColumns**(`options?`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:9778](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.27/src/class/SimpleTable.ts#L9778)
+Defined in: [src/class/SimpleTable.ts:9785](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L9785)
 
 Logs the columns in the table to the console. You can optionally include their data types.
 
