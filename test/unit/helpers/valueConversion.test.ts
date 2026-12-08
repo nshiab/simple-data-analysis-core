@@ -1,3 +1,4 @@
+import { DuckDBTimestampTZValue } from "@duckdb/node-api";
 import { test, expect } from "vite-plus/test";
 import { assertRejects } from "../../helpers/assertions.ts";
 
@@ -136,6 +137,41 @@ test("should use UTC for TIMESTAMPTZ values", async () => {
   dateTable.loadArray([{ timestamp: date }]);
   expect(await dateTable.getData()).toStrictEqual([{ timestamp: date }]);
   await sdb.close();
+});
+
+test("should preserve UTC and nanosecond precision for TIMESTAMPTZ_NS values", async () => {
+  const sdb = new SimpleDB();
+  const previousOffset = DuckDBTimestampTZValue.timezoneOffsetInMinutes;
+  try {
+    DuckDBTimestampTZValue.timezoneOffsetInMinutes = -300;
+    const rows = await sdb.customQuery(
+      `SELECT
+        TIMESTAMPTZ_NS '2024-04-07 13:14:15.123456789+00' AS timestamp,
+        {'timestamps': [timestamp, TIMESTAMPTZ_NS '1969-12-31 23:59:59.999999999+00', NULL]} AS nested,
+        TIMESTAMPTZ_NS 'infinity' AS infinity,
+        TIMESTAMPTZ_NS '-infinity' AS negativeInfinity,
+        NULL::TIMESTAMPTZ_NS AS missing`,
+      { returnData: true },
+    );
+    expect(rows).toStrictEqual([
+      {
+        timestamp: "2024-04-07 13:14:15.123456789+00",
+        nested: {
+          timestamps: [
+            "2024-04-07 13:14:15.123456789+00",
+            "1969-12-31 23:59:59.999999999+00",
+            null,
+          ],
+        },
+        infinity: "infinity",
+        negativeInfinity: "-infinity",
+        missing: null,
+      },
+    ]);
+  } finally {
+    DuckDBTimestampTZValue.timezoneOffsetInMinutes = previousOffset;
+    await sdb.close();
+  }
 });
 
 test("should convert dates and timestamps as UTC", async () => {

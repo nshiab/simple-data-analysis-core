@@ -3,6 +3,8 @@ import quoteIdentifier from "./quoteIdentifier.ts";
 import {
   type DuckDBConnection,
   type DuckDBDateValue,
+  DuckDBTimestampNanosecondsValue,
+  type DuckDBTimestampTZNanosecondsValue,
   type DuckDBTimestampTZValue,
   DuckDBTimestampValue,
   type DuckDBType,
@@ -45,17 +47,25 @@ function makeIntegerConverter(columnName: string, tableName: string | null) {
   };
 }
 
-function utcTimestampTzValue(value: DuckDBValue): string | null {
+function utcTimestampTzValue(
+  value: DuckDBValue,
+  typeId: DuckDBTypeId.TIMESTAMP_TZ | DuckDBTypeId.TIMESTAMP_TZ_NS,
+): string | null {
   if (value === null) {
     return null;
   }
-  const timestamp = new DuckDBTimestampValue((value as DuckDBTimestampTZValue).micros).toString();
+  const timestamp =
+    typeId === DuckDBTypeId.TIMESTAMP_TZ_NS
+      ? new DuckDBTimestampNanosecondsValue(
+          (value as DuckDBTimestampTZNanosecondsValue).nanos,
+        ).toString()
+      : new DuckDBTimestampValue((value as DuckDBTimestampTZValue).micros).toString();
   return timestamp === "infinity" || timestamp === "-infinity" ? timestamp : `${timestamp}+00`;
 }
 
 const utcJsonValueConverter: DuckDBValueConverter<Json> = (value, type, _converter) =>
-  type.typeId === DuckDBTypeId.TIMESTAMP_TZ
-    ? utcTimestampTzValue(value)
+  type.typeId === DuckDBTypeId.TIMESTAMP_TZ || type.typeId === DuckDBTypeId.TIMESTAMP_TZ_NS
+    ? utcTimestampTzValue(value, type.typeId)
     : JsonDuckDBValueConverter(value, type, utcJsonValueConverter);
 
 export function makeConverter(
@@ -83,8 +93,6 @@ export function makeConverter(
         const ms = micros >= 0n ? micros / 1000n : (micros - 999n) / 1000n;
         return new Date(Number(ms));
       };
-    case DuckDBTypeId.TIMESTAMP_TZ:
-      return utcTimestampTzValue;
     case DuckDBTypeId.BIGINT:
     case DuckDBTypeId.HUGEINT:
     case DuckDBTypeId.UBIGINT:
