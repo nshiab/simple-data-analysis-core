@@ -8168,8 +8168,9 @@ export default class SimpleTable extends Simple {
    * With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.
    *
    * The underlying DuckDB result is streamed chunk by chunk, so tables
-   * larger than the available memory can be iterated. Finish iteration or
-   * close the iterator before running another query on the same database.
+   * larger than the available memory can be iterated. A `for await...of` loop
+   * closes the stream automatically, even if you break early. Run other
+   * queries on the same database after the loop ends.
    *
    * @example
    * ```ts
