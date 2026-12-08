@@ -826,8 +826,8 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * Queries run in UTC. When data is returned, temporal values use the same
    * JavaScript representations as `SimpleTable.getData()`.
    *
-   * Pending table operations run before the SQL query. To use a table created
-   * by the query with the `SimpleTable` API, retrieve it with `getTable()`.
+   * Pending table operations run before the SQL query. For a table created
+   * by the query, `getTable()` returns a `SimpleTable` instance.
    *
    * `customQuery()` bypasses the dependency and table-generation tracking used
    * by `SimpleTable.cache()`. Reading or changing a table with `customQuery()`
@@ -837,7 +837,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    *
    * @example
    * ```ts
-   * // Create a table with SQL, then use it with the SimpleTable API
+   * // Create a table with SQL, then retrieve and log it
    * sdb.newTable("observations").loadArray([{ year: 2024, value: 0 }]);
    * await sdb.customQuery("CREATE TABLE annual AS SELECT * FROM observations");
    * const annual = await sdb.getTable("annual");
