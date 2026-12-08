@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.28**](../../index.md)
+[**Simple Data Analysis Core v2.1.29**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **selectTables**(`tables`): `Promise`\<[`SimpleDB`](../SimpleDB.md)\<`Table`\>\>
 
-Defined in: [src/class/SimpleDB.ts:712](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleDB.ts#L712)
+Defined in: [src/class/SimpleDB.ts:699](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleDB.ts#L699)
 
 Selects one or more tables to keep in the database, removing all others.
 

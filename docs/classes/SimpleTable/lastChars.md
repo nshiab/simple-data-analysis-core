@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.28**](../../index.md)
+[**Simple Data Analysis Core v2.1.29**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **lastChars**(`column`, `count`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5428](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L5428)
+Defined in: [src/class/SimpleTable.ts:5428](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L5428)
 
 Extracts a specific number of characters from the end (right side) of string values in the specified column.
 

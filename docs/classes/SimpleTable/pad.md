@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.28**](../../index.md)
+[**Simple Data Analysis Core v2.1.29**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **pad**(`columns`, `length`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5311](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.28/src/class/SimpleTable.ts#L5311)
+Defined in: [src/class/SimpleTable.ts:5311](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L5311)
 
 Pads the strings in the specified columns to a target length.
 
