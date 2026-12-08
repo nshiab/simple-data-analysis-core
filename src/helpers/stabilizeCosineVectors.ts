@@ -21,24 +21,24 @@ export default async function stabilizeCosineVectors(
       connection,
       `SELECT count(*) FROM ${rows} WHERE vec IS NULL
         OR len(vec)=0 OR list_count(vec)!=len(vec)
-        OR NOT list_bool_and(list_transform(vec, value -> isfinite(value)))
-        OR list_max(list_transform(vec, value -> abs(value)))=0`,
+        OR NOT list_bool_and(list_transform(vec, lambda value : isfinite(value)))
+        OR list_max(list_transform(vec, lambda value : abs(value)))=0`,
     )
   ) {
     throw new Error("Cosine distance requires finite, non-null values and nonzero vectors.");
   }
   await connection.run(`WITH magnitudes AS MATERIALIZED (
-      SELECT vertex,vec,list_max(list_transform(vec, value -> abs(value))) AS magnitude
+      SELECT vertex,vec,list_max(list_transform(vec, lambda value : abs(value))) AS magnitude
       FROM ${rows}
     ), scaled AS MATERIALIZED (
-      SELECT vertex,list_transform(vec, value -> value / magnitude) AS vec
+      SELECT vertex,list_transform(vec, lambda value : value / magnitude) AS vec
       FROM magnitudes
       WHERE magnitude < 1e-75 OR magnitude > 1e75 / sqrt(len(vec))
     ), lengths AS MATERIALIZED (
-      SELECT vertex,vec,sqrt(list_sum(list_transform(vec, value -> value * value))) AS norm
+      SELECT vertex,vec,sqrt(list_sum(list_transform(vec, lambda value : value * value))) AS norm
       FROM scaled
     )
     UPDATE ${rows} AS target SET vec=cast_to_type(
-      list_transform(lengths.vec, value -> value / lengths.norm),target.vec)
+      list_transform(lengths.vec, lambda value : value / lengths.norm),target.vec)
     FROM lengths WHERE target.vertex=lengths.vertex`);
 }

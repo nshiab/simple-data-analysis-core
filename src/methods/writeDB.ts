@@ -59,11 +59,12 @@ export default async function writeDB(
   const temporary = join(directory, "snapshot.db");
   const name = `__sda_export_${crypto.randomUUID().replaceAll("-", "")}`;
   const target = quoteIdentifier(name);
+  const storageVersion = type === "duckdb" ? ", STORAGE_VERSION 'latest'" : "";
   let attached = false;
   try {
     await queryDbFile(
       sdb,
-      `ATTACH '${cleanPath(temporary)}' AS ${target} (TYPE ${type}, READ_WRITE);`,
+      `ATTACH '${cleanPath(temporary)}' AS ${target} (TYPE ${type}, READ_WRITE${storageVersion});`,
     );
     attached = true;
     if (type === "duckdb") {

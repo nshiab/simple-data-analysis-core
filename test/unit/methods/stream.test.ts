@@ -137,7 +137,8 @@ test("stream rejects unsafe top-level integers while retaining nested integer st
         nested: ["9007199254740993"],
       },
     ]);
-    await sdb.customQuery(`UPDATE stream_integers SET id = 9007199254740993::UBIGINT`);
+    await sdb.customQuery(`UPDATE stream_integers SET id = 9007199254740993::UBIGINT;
+      INSERT INTO stream_integers SELECT id, nested FROM stream_integers CROSS JOIN range(5000)`);
     await assertRejects(
       async () => {
         for await (const _row of table.stream()) {
@@ -147,6 +148,7 @@ test("stream rejects unsafe top-level integers while retaining nested integer st
       Error,
       "safe integer range",
     );
+    expect(await table.getRowCount()).toStrictEqual(5001);
   } finally {
     await sdb.close();
   }

@@ -7,7 +7,7 @@ import { tmpdir as nodeTmpdir } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
-import rewind from "../../../src/helpers/rewind.ts";
+import rewind, { type GeoObject } from "../../../src/helpers/rewind.ts";
 
 const output = "./test/output/";
 
@@ -143,9 +143,9 @@ test("should write a GeoJSON file that has been converted to EPSG:4326", async (
     readFileSync(`${output}dataWithOptionsToEPSG4326.geojson`, "utf-8"),
   );
 
-  const canada: unknown = JSON.parse(readFileSync("test/geodata/files/canada.json", "utf-8"));
+  const canada = JSON.parse(readFileSync("test/geodata/files/canada.json", "utf-8")) as GeoObject;
 
-  expect(writtenData).toStrictEqual(canada);
+  expect(writtenData).toStrictEqual({ ...canada, xy_coordinate_resolution: 0.01 });
   await sdb.close();
 });
 
@@ -164,9 +164,9 @@ test("should write a GeoJSON file that has been manually converted to EPSG:4326"
     readFileSync(`${output}dataWithOptionsToEPSG4326.geojson`, "utf-8"),
   );
 
-  const canada: unknown = JSON.parse(readFileSync("test/geodata/files/canada.json", "utf-8"));
+  const canada = JSON.parse(readFileSync("test/geodata/files/canada.json", "utf-8")) as GeoObject;
 
-  expect(writtenData).toStrictEqual(canada);
+  expect(writtenData).toStrictEqual({ ...canada, xy_coordinate_resolution: 0.01 });
   await sdb.close();
 });
 
@@ -184,6 +184,7 @@ test("should write geojson file with coordinates rounded to 3 decimals", async (
 
   expect(writtenData).toStrictEqual({
     type: "FeatureCollection",
+    xy_coordinate_resolution: 0.001,
     features: [
       {
         type: "Feature",
@@ -352,21 +353,18 @@ test("should overwrite every file in a shapefile dataset", async () => {
     const shp = `${directory}/data.shp`;
 
     await table.writeGeoData(shp);
-    table.selectRows(1);
+    table.filter("name = 'polygonB'");
     await table.writeGeoData(shp);
 
-    const files = [];
-    for (const entry of await nodeReaddir(directory, { withFileTypes: true })) {
-      files.push(entry.name);
-    }
-    expect(files.filter((file) => file.startsWith("tmp_data."))).toStrictEqual([]);
+    const files = await nodeReaddir(directory);
+    expect(files.filter((file) => file.startsWith("tmp_"))).toStrictEqual([]);
 
     const writtenTable = sdb.newTable();
     writtenTable.loadGeoData(shp);
     const writtenData = (await writtenTable.getGeoData()) as {
       features: unknown[];
     };
-    expect(writtenData.features.length).toStrictEqual(1);
+    expect(writtenData.features).toMatchObject([{ properties: { name: "polygonB" } }]);
   } finally {
     await sdb.close();
     await nodeRm(directory, { recursive: true });

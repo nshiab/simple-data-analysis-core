@@ -5,6 +5,7 @@ import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
 import buildFuzzyMatchSql from "../helpers/buildFuzzyMatchSql.ts";
+import ensureRapidFuzz from "../helpers/ensureRapidFuzz.ts";
 import selectFuzzyReplacements, { type FuzzyPair } from "../helpers/selectFuzzyReplacements.ts";
 
 export default function fuzzyClean(
@@ -49,14 +50,19 @@ async function executeFuzzyClean(
     threshold,
     { prefilterPrefixLength: options.prefilterPrefixLength },
   );
+  const queryOptions = mergeOptions(table, {
+    table: table.name,
+    method: "fuzzyClean()",
+    parameters: { column, newColumn, threshold, options },
+  });
+  await ensureRapidFuzz(table, queryOptions);
 
   // Compute fuzzy pairs and embed counts for both sides. Only values that
   // appear in at least one pair above the threshold can be normalized —
   // singletons need no processing at all.
   const pairsData = (await queryDB(
     table,
-    `INSTALL rapidfuzz FROM community; LOAD rapidfuzz;
-     WITH uniques AS (
+    `WITH uniques AS (
        SELECT ${quoteIdentifier(column)} AS value, COUNT(*) AS cnt
        FROM ${quoteIdentifier(table.name)}
        WHERE ${quoteIdentifier(column)} IS NOT NULL
@@ -72,12 +78,7 @@ async function executeFuzzyClean(
      JOIN uniques b
        ON ${condition}
        AND a.value < b.value`,
-    mergeOptions(table, {
-      table: table.name,
-      method: "fuzzyClean()",
-      parameters: { column, newColumn, threshold, options },
-      returnData: true,
-    }),
+    { ...queryOptions, returnData: true },
   )) as FuzzyPair[] | null;
 
   const pairs = pairsData ?? [];
@@ -88,11 +89,7 @@ async function executeFuzzyClean(
         `ALTER TABLE ${quoteIdentifier(table.name)} ADD ${quoteIdentifier(newColumn)} VARCHAR;
          UPDATE ${quoteIdentifier(table.name)}
            SET ${quoteIdentifier(newColumn)} = ${quoteIdentifier(column)};`,
-        mergeOptions(table, {
-          table: table.name,
-          method: "fuzzyClean()",
-          parameters: { column, newColumn, threshold, options },
-        }),
+        queryOptions,
       );
     }
     return;

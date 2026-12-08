@@ -72,14 +72,29 @@ test("should round multiple columns", async () => {
   });
   const data = await table.getData();
 
+  // DuckDB 2.0.1 accounts for the binary value being just below 2.945.
   expect(data).toStrictEqual([
-    { key1: 1.04, key2: 2.95 },
+    { key1: 1.04, key2: 2.94 },
     { key1: 3.24, key2: 4.99 },
     { key1: 8.1, key2: 34.5 },
     { key1: 10, key2: 100 },
   ]);
 
   await sdb.close();
+});
+
+test("rounds exact decimal halves away from zero", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("midpoints");
+    await sdb.customQuery(`CREATE TABLE midpoints AS SELECT
+      2.945::DECIMAL(4,3) AS positive, -2.945::DECIMAL(4,3) AS negative`);
+    expect(await table.round(["positive", "negative"], 2).getData()).toStrictEqual([
+      { positive: "2.95", negative: "-2.95" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should round using the numeric shorthand", async () => {

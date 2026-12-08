@@ -3,25 +3,32 @@ import { test, expect } from "vite-plus/test";
 import { DuckDBListValue } from "@duckdb/node-api";
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 
-test("should load rapidfuzz and compute pairs in one query", async () => {
+test("should load RapidFuzz once before computing fuzzy pairs", async () => {
   const sdb = new SimpleDB();
-  const table = sdb.newTable("singleFuzzyQuery");
-  const queries: string[] = [];
-  const originalRunQuery = table.runQuery;
-  table.runQuery = (query, connection, returnData, options) => {
-    queries.push(query);
-    return originalRunQuery(query, connection, returnData, options);
-  };
-  table.insertRows([{ name: "Alice" }, { name: "Alicee" }]);
+  try {
+    const table = sdb.newTable("fuzzyNames");
+    const queries: string[] = [];
+    const originalRunQuery = table.runQuery;
+    table.runQuery = (query, connection, returnData, options) => {
+      queries.push(query);
+      return originalRunQuery(query, connection, returnData, options);
+    };
 
-  table.fuzzyClean("name", "name", 80);
-  await table.getData();
+    const data = await table
+      .insertRows([{ name: "Alice" }, { name: "Alicee" }])
+      .fuzzyClean("name", "name", 80, { strategy: "shortestString" })
+      .fuzzyClean("name", "name", 80)
+      .getData();
+    expect(data).toStrictEqual([{ name: "Alice" }, { name: "Alice" }]);
 
-  const rapidfuzzQueries = queries.filter((query) => query.includes("INSTALL rapidfuzz"));
-  expect(rapidfuzzQueries.length).toStrictEqual(1);
-  expect(rapidfuzzQueries[0].includes("WITH uniques AS")).toStrictEqual(true);
-
-  await sdb.close();
+    const isSetup = (query: string) => /INSTALL (?:AND LOAD )?rapidfuzz/.test(query);
+    const isScoring = (query: string) => query.includes("WITH uniques AS");
+    expect(queries.filter(isSetup)).toHaveLength(1);
+    expect(queries.filter(isScoring)).toHaveLength(2);
+    expect(queries.findIndex(isSetup)).toBeLessThan(queries.findIndex(isScoring));
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should preserve canonical choices across disconnected clusters for every strategy", async () => {

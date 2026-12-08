@@ -252,6 +252,27 @@ test("should load a shapefile file (zipped)", async () => {
   await sdb.close();
 });
 
+test("loads a local .zip containing a shapefile and its companion files", async () => {
+  const file = "test/output/boundary's.zip";
+  await nodeCopyFile("test/geodata/files/CanadianProvincesAndTerritories.shp.zip", file);
+  const sdb = new SimpleDB();
+  try {
+    for (const source of [file, `/vsizip/${file}`]) {
+      const table = sdb.newTable().loadGeoData(source, {
+        columns: ["nameEnglis", "geom"],
+        conditions: "nameEnglis = 'Quebec'",
+      });
+      expect(await table.getRowCount()).toBe(1);
+      expect(await table.getTypes()).toStrictEqual({
+        nameEnglis: "VARCHAR",
+        geom: "GEOMETRY('EPSG:4326')",
+      });
+    }
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should load a GeoJSON file in EPSG:4326", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();

@@ -78,23 +78,20 @@ export default function prettyDuration(
 
   let prettyDuration = "";
 
+  // Use fixed 30-day months and 365-day years.
   if (differenceInMs < 1000) {
-    // Less than a second
     prettyDuration = `${differenceInMs} ms`;
   } else if (differenceInMs < 60_000) {
-    // Less than a minute
     const sec = Math.floor(differenceInMs / 1000);
     const ms = differenceInMs % 1000;
     prettyDuration = `${sec} sec, ${ms} ms`;
   } else if (differenceInMs < 3_600_000) {
-    // Less than an hour
     const min = Math.floor(differenceInMs / 60_000);
     const remainingMs = differenceInMs % 60_000;
     const sec = Math.floor(remainingMs / 1000);
     const ms = remainingMs % 1000;
     prettyDuration = `${min} min, ${sec} sec, ${ms} ms`;
   } else if (differenceInMs < 86_400_000) {
-    // Less than a day
     const hours = Math.floor(differenceInMs / 3_600_000);
     const remainingMsAfterHours = differenceInMs % 3_600_000;
     const min = Math.floor(remainingMsAfterHours / 60_000);
@@ -103,7 +100,6 @@ export default function prettyDuration(
     const ms = remainingMsAfterMinutes % 1000;
     prettyDuration = `${hours} h, ${min} min, ${sec} sec, ${ms} ms`;
   } else if (differenceInMs < 2_592_000_000) {
-    // Less than a month
     const days = Math.floor(differenceInMs / 86_400_000);
     const remainingMsAfterDays = differenceInMs % 86_400_000;
     const hours = Math.floor(remainingMsAfterDays / 3_600_000);
@@ -116,7 +112,6 @@ export default function prettyDuration(
       days <= 1 ? "day" : "days"
     }, ${hours} h, ${min} min, ${sec} sec, ${ms} ms`;
   } else if (differenceInMs < 31_536_000_000) {
-    // Less than a year
     const months = Math.floor(differenceInMs / 2_592_000_000);
     const remainingMsAfterMonths = differenceInMs % 2_592_000_000;
     const days = Math.floor(remainingMsAfterMonths / 86_400_000);
@@ -131,7 +126,6 @@ export default function prettyDuration(
       days <= 1 ? "day" : "days"
     }, ${hours} h, ${min} min, ${sec} sec, ${ms} ms`;
   } else {
-    // More than a year
     const years = Math.floor(differenceInMs / 31_536_000_000);
     const remainingMsAfterYears = differenceInMs % 31_536_000_000;
     const months = Math.floor(remainingMsAfterYears / 2_592_000_000);

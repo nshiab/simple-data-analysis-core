@@ -6,7 +6,7 @@ test("should return the skew", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable("data");
   table.loadData(["test/data/files/dataJustNumbers.csv"]);
-  expect(await table.getSkew("key1")).toStrictEqual(1.6460497551716866);
+  expect(await table.getSkew("key1")).toBeCloseTo(1.6460497551716866, 12);
   await sdb.close();
 });
 
@@ -22,7 +22,7 @@ test("should return the skew even when there are spaces in the column name", asy
   const table = sdb.newTable("data");
   table.loadData(["test/data/files/dataJustNumbers.csv"]);
   table.renameColumns({ key1: "key 1" });
-  expect(await table.getSkew("key 1")).toStrictEqual(1.6460497551716866);
+  expect(await table.getSkew("key 1")).toBeCloseTo(1.6460497551716866, 12);
   await sdb.close();
 });
 test("should return the skew rounded even when there are spaces in the column name", async () => {

@@ -79,7 +79,7 @@ export default async function computeMahalanobisDistances(
       WITH centered AS MATERIALIZED (
         SELECT ${quoteIdentifier(input.rowIdColumn)} AS row_id,
           list_transform(${quoteIdentifier(input.vectorColumn)},
-            (value, dimension) -> ${centeredValue})::DOUBLE[${dimensions}] AS vector
+            lambda value, dimension : ${centeredValue})::DOUBLE[${dimensions}] AS vector
         FROM ${quoteIdentifier(input.relation)}
       ), components AS MATERIALIZED (
         SELECT row_id, abs(array_inner_product(weight, vector)) AS component

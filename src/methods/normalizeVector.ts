@@ -78,18 +78,18 @@ async function execute(
         `CREATE TEMP TABLE ${q(resultName)} AS
          WITH magnitudes AS (
            SELECT ${q(prepared.rowIdColumn)}, ${q(prepared.vectorColumn)} AS vec,
-             list_max(list_transform(${q(prepared.vectorColumn)}, value -> abs(value))) AS magnitude
+             list_max(list_transform(${q(prepared.vectorColumn)}, lambda value : abs(value))) AS magnitude
            FROM ${q(prepared.relation)}
          ), scaled AS (
-           SELECT *, list_transform(vec, value -> value / nullif(magnitude, 0)) AS unit_scale
+           SELECT *, list_transform(vec, lambda value : value / nullif(magnitude, 0)) AS unit_scale
            FROM magnitudes
          ), norms AS (
-           SELECT *, sqrt(list_sum(list_transform(unit_scale, value -> value * value))) AS norm
+           SELECT *, sqrt(list_sum(list_transform(unit_scale, lambda value : value * value))) AS norm
            FROM scaled
          )
          SELECT ${q(prepared.rowIdColumn)},
            (CASE WHEN magnitude = 0 THEN vec::DOUBLE[]
-             ELSE list_transform(unit_scale, value -> value / norm)
+             ELSE list_transform(unit_scale, lambda value : value / norm)
            END)::DOUBLE[${prepared.dimensions}] AS ${q(normalized)}
          FROM norms`,
       );
@@ -165,7 +165,7 @@ async function execute(
           `SELECT count(*) FROM ${q(resultName)}
          WHERE ${q(normalized)} IS NULL
            OR list_count(${q(normalized)}) != ${prepared.dimensions}
-           OR NOT list_bool_and(list_transform(${q(normalized)}, value -> isfinite(value)))
+           OR NOT list_bool_and(list_transform(${q(normalized)}, lambda value : isfinite(value)))
            OR list_min(${q(normalized)}) < ${normalization === "rowL2" ? -1 : 0}
            OR list_max(${q(normalized)}) > 1`,
         )
