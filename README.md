@@ -63,14 +63,6 @@ Use `await table.run()` or `await sdb.run()` to execute pending work without
 reading or exporting a result. Both execute queued operations across all tables
 in the database, in the order the methods were called.
 
-## Extension availability
-
-`loadOpenStreetMap()` uses DuckDB's [Osmium community extension](https://duckdb.org/community_extensions/extensions/osmium).
-`fuzzyJoin()` and `fuzzyClean()` use [Query.Farm's RapidFuzz extension](https://query.farm/products/extensions/rapidfuzz/).
-For DuckDB 2.0.1, both extensions have prebuilt binaries for macOS ARM64,
-Linux x64 and ARM64 with glibc, and Windows x64. Osmium also has Linux musl
-builds for x64 and ARM64.
-
 ## Performance benchmarks
 
 These are end-to-end workflow comparisons.
