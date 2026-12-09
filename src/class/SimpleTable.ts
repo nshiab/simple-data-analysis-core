@@ -2575,16 +2575,32 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Convert costs to decimals with two places after the decimal point.
-   * // For example, "12.345" becomes 12.35.
-   * await table.convert({ cost: "DECIMAL(18,2)" }).log();
+   * // "12.345" becomes 12.35. "1000" is too large and "unknown" is invalid.
+   * // Both cause an error with the default settings.
+   * await table.loadArray([{ cost: "12.345" }])
+   *   .convert({ cost: "DECIMAL(5,2)" }).log();
    * ```
    *
    * @example
    * ```ts
-   * // Convert costs to decimals and replace unconvertible values with NULL.
-   * // For example, "12.3" becomes 12.30 and "unknown" becomes NULL.
-   * await table.convert({ cost: "DECIMAL(18,2)" }, { strict: false }).log();
+   * // "12.345" becomes 12.35. "1000" and "unknown" both become NULL.
+   * await table.loadArray([{ cost: "12.345" }, { cost: "1000" }, { cost: "unknown" }])
+   *   .convert({ cost: "DECIMAL(5,2)" }, { strict: false }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Convert numbers to decimals. 12 becomes 12.00 and 12.125 becomes 12.13.
+   * await table.loadArray([{ cost: 12 }, { cost: 12.125 }])
+   *   .convert({ cost: "DECIMAL(5,2)" }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Convert two decimal columns back to text and numbers.
+   * // The decimal 12.30 becomes "12.30" as text or 12.3 as a number.
+   * // Use text when you need to keep every digit.
+   * await table.convert({ exactCost: "string", numericCost: "number" }).log();
    * ```
    *
    * @example
