@@ -14,8 +14,10 @@
  */
 
 export { default as createDirectory } from "./createDirectory.ts";
+export { default as formatNumber } from "./formatNumber.ts";
 export { default as mergeOptions } from "./mergeOptions.ts";
 export { default as parseValue } from "./parseValue.ts";
+export { default as prettyDuration } from "./prettyDuration.ts";
 export { default as queryDB } from "./queryDB.ts";
 export { default as queueAsyncBarrier } from "./queueAsyncBarrier.ts";
 export { default as quoteIdentifier } from "./quoteIdentifier.ts";
