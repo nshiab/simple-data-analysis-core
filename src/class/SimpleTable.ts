@@ -6493,14 +6493,9 @@ export default class SimpleTable extends Simple {
    * Creates a summary table from selected columns, optionally grouped by other columns.
    * This method allows you to aggregate data, calculate statistics (e.g., count,
    * mean, sum), and group results by categorical columns.
+   *
    * Use `columns: "all"` to summarize every column except the columns in `by`.
-   * Numeric columns receive the usual statistics. Dates and times receive
-   * counts, a minimum, maximum, and median. Text and other types receive counts
-   * where supported. Unavailable statistics are `null`.
-   * A statistic with mixed number, date, or time types can use a `VARIANT`
-   * result column to preserve those values. `getData()` can return dates,
-   * times, and exact numbers as strings in these columns. Use Parquet to
-   * export exact large numbers from mixed result columns.
+   *
    * With `keepRows: true`, every original row is retained and the statistics
    * are added as new columns.
    *
