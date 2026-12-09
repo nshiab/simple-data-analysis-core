@@ -92,6 +92,7 @@ import removeValues from "../methods/removeValues.ts";
 import keepValues from "../methods/keepValues.ts";
 import keepValuesStat from "../methods/keepValuesStat.ts";
 import filter from "../methods/filter.ts";
+import searchText from "../methods/searchText.ts";
 import removeDuplicates from "../methods/removeDuplicates.ts";
 import sample from "../methods/sample.ts";
 import skip from "../methods/skip.ts";
@@ -2146,6 +2147,44 @@ export default class SimpleTable extends Simple {
    */
   filter(conditions: string): this {
     filter(this, conditions);
+    return this;
+  }
+
+  /**
+   * Keeps rows where any selected text column contains a search term.
+   *
+   * @example
+   * ```ts
+   * // Case-insensitive search for "council" in the title
+   * await table.searchText("council", "title").log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Case-sensitive search for "city council" in the title or description
+   * await table.searchText("city council", ["title", "description"], { caseSensitive: true }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Case-insensitive search for either "council" or "committee" in the title
+   * await table.searchText(["council", "committee"], "title").log();
+   * ```
+   * @param text - One word or phrase, or a list of alternatives. A row matches if it contains any of them.
+   * @param columns - The name of one text column or a list of text columns to search.
+   * @param options - Search settings.
+   * @param options.caseSensitive - When `true`, uppercase and lowercase letters must match. Defaults to `false`.
+   * @returns The table, so methods can be chained.
+   * @category Selecting or Filtering Data
+   */
+  searchText(
+    text: string | string[],
+    columns: string | string[],
+    options: {
+      caseSensitive?: boolean;
+    } = {},
+  ): this {
+    searchText(this, text, columns, options);
     return this;
   }
 
