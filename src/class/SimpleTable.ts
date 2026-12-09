@@ -1914,10 +1914,10 @@ export default class SimpleTable extends Simple {
   /**
    * Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
    *
-   * To estimate the share of rows that meet a yes-or-no condition, give a confidence
-   * level and a target margin of error. The sample size uses the number of rows in
-   * the table at that point and assumes a share of 50%, which gives the largest
-   * sample size.
+   * To estimate a percentage, such as the percentage of voters who support a
+   * candidate in an election poll, give a confidence level and a target margin of
+   * error. The calculation assumes a simple random sample. It uses the current
+   * row count and assumes 50% support, which requires the largest sample.
    *
    * @example
    * ```ts
