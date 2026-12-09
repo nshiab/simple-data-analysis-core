@@ -1919,6 +1919,10 @@ export default class SimpleTable extends Simple {
    * error. The calculation assumes a simple random sample. It uses the current
    * row count and assumes 50% support, which requires the largest sample.
    *
+   * To estimate an average, also provide the numeric `column`. The sample size
+   * uses the standard deviation of all finite values in that column, and the
+   * sample is drawn from those same rows.
+   *
    * @example
    * ```ts
    * // Select 100 random rows from the table
@@ -1943,9 +1947,16 @@ export default class SimpleTable extends Simple {
    * // with a target margin of error of 5 percentage points.
    * await table.sample({ confidenceLevel: 95, marginOfError: 5 }, { seed: 123 }).log();
    * ```
-   * @param count - A row count, a percentage string such as `"10%"`, or settings for estimating a proportion.
+   *
+   * @example
+   * ```ts
+   * // Sample repair costs to estimate the average within $100 at 95% confidence.
+   * await table.sample({ column: "repairCost", confidenceLevel: 95, marginOfError: 100 }).log();
+   * ```
+   * @param count - A row count, a percentage string such as `"10%"`, or settings for estimating a percentage or an average.
    * @param count.confidenceLevel - The confidence level as a percentage. Use `90`, `95`, or `99`.
-   * @param count.marginOfError - The target margin of error in percentage points, from `1` to `100`.
+   * @param count.marginOfError - The target margin of error. Use `1` to `100` percentage points for a percentage, or a positive number in the column's units for an average.
+   * @param count.column - The numeric column whose average you want to estimate.
    * @param options - An optional object with configuration options:
    * @param options.seed - A number specifying the seed for repeatable sampling. Using the same seed will always yield the same random rows. Defaults to a random seed.
    * @returns The table, so methods can be chained.
@@ -1958,6 +1969,7 @@ export default class SimpleTable extends Simple {
       | {
           confidenceLevel: 90 | 95 | 99;
           marginOfError: number;
+          column?: string;
         },
     options: {
       seed?: number;

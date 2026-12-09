@@ -254,3 +254,81 @@ test("should reject invalid confidence settings when queuing a sample", async ()
     await sdb.close();
   }
 });
+
+test("should size a sample for a mean using the finite values after preceding filters", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const column = 'repair "cost"';
+    const records = Array.from({ length: 1200 }, (_, id) => ({
+      id,
+      [column]: id < 1000 ? (id % 2 === 0 ? 500 : 1500) : id < 1050 ? null : 10000,
+    }));
+    const makeSample = () =>
+      sdb
+        .newTable()
+        .loadArray(records)
+        .filter("id < 1050")
+        .sample({ column, confidenceLevel: 95, marginOfError: 100 }, { seed: 123 });
+
+    const sampled = await makeSample().getData();
+    // The 1,000 finite values have a population standard deviation of 500.
+    expect(sampled).toHaveLength(88);
+    expect(sampled.every((row) => row[column] === 500 || row[column] === 1500)).toBe(true);
+    expect(await makeSample().getData()).toStrictEqual(sampled);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("should use population standard deviation and handle a margin that requires every row", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const records = [0, 0, 200, 200].map((cost) => ({ cost }));
+    const sampleRows = (marginOfError: number) =>
+      sdb
+        .newTable()
+        .loadArray(records)
+        .sample({ column: "cost", confidenceLevel: 95, marginOfError })
+        .getRowCount();
+
+    expect(await sampleRows(125)).toBe(2);
+    expect(await sampleRows(0.001)).toBe(4);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("should handle constant and unavailable numeric values when sampling for a mean", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const column = "cost";
+    const table = sdb.newTable("repairs");
+    await sdb.customQuery(`CREATE TABLE repairs AS SELECT * FROM (VALUES
+      (1, 100::DOUBLE), (2, 100::DOUBLE), (3, NULL), (4, 'inf'::DOUBLE), (5, 'nan'::DOUBLE)
+    ) AS data(id, cost)`);
+    const settings = { column, confidenceLevel: 95, marginOfError: 10 } as const;
+    const unavailable = table.clone().filter("id >= 3").sample(settings);
+    expect(await unavailable.getData()).toStrictEqual([]);
+    expect(await unavailable.getColumns()).toStrictEqual(["id", "cost"]);
+    expect(await table.sample(settings).getValues(column)).toStrictEqual([100]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("should require a numeric column and positive finite margin when sampling for a mean", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ name: "Alex", cost: 25 }]);
+    for (const marginOfError of [0, -1, NaN, Infinity]) {
+      expect(() => table.sample({ column: "cost", confidenceLevel: 95, marginOfError })).toThrow(
+        "marginOfError must be a finite number greater than 0",
+      );
+    }
+    await expect(
+      table.sample({ column: "name", confidenceLevel: 95, marginOfError: 100 }).getData(),
+    ).rejects.toThrow("requires a numeric column");
+  } finally {
+    await sdb.close();
+  }
+});
