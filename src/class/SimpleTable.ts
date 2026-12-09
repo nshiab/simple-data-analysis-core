@@ -1914,6 +1914,11 @@ export default class SimpleTable extends Simple {
   /**
    * Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
    *
+   * To estimate the share of rows that meet a yes-or-no condition, give a confidence
+   * level and a target margin of error. The sample size uses the number of rows in
+   * the table at that point and assumes a share of 50%, which gives the largest
+   * sample size.
+   *
    * @example
    * ```ts
    * // Select 100 random rows from the table
@@ -1931,14 +1936,29 @@ export default class SimpleTable extends Simple {
    * // Select random rows with a specific seed for repeatable results
    * await table.sample("10%", { seed: 123 }).log();
    * ```
-   * @param count - The number of rows to select (e.g., `100`) or a percentage string (e.g., `"10%"`) specifying the sampling size.
+   *
+   * @example
+   * ```ts
+   * // Select 278 of 1,000 records to check for errors at 95% confidence
+   * // with a target margin of error of 5 percentage points.
+   * await table.sample({ confidenceLevel: 95, marginOfError: 5 }, { seed: 123 }).log();
+   * ```
+   * @param count - A row count, a percentage string such as `"10%"`, or settings for estimating a proportion.
+   * @param count.confidenceLevel - The confidence level as a percentage. Use `90`, `95`, or `99`.
+   * @param count.marginOfError - The target margin of error in percentage points, from `1` to `100`.
    * @param options - An optional object with configuration options:
    * @param options.seed - A number specifying the seed for repeatable sampling. Using the same seed will always yield the same random rows. Defaults to a random seed.
    * @returns The table, so methods can be chained.
    * @category Selecting or Filtering Data
    */
   sample(
-    count: number | string,
+    count:
+      | number
+      | string
+      | {
+          confidenceLevel: 90 | 95 | 99;
+          marginOfError: number;
+        },
     options: {
       seed?: number;
     } = {},
