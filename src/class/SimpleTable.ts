@@ -1914,10 +1914,12 @@ export default class SimpleTable extends Simple {
   /**
    * Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
    *
-   * To estimate a percentage, such as the percentage of voters who support a
-   * candidate in an election poll, give a confidence level and a target margin of
-   * error. The calculation assumes a simple random sample. It uses the current
-   * row count and assumes 50% support, which requires the largest sample.
+   * To spot-check results, give a confidence level and a target margin of error.
+   * Review the sampled rows and record which pass your check. For example, check
+   * whether each classification is correct or each estimate is close enough to
+   * the verified value. Use the percentage that pass to estimate the pass rate
+   * across the table. The sample size assumes a 50% pass rate, which requires the
+   * largest sample.
    *
    * To estimate an average, also provide the numeric `column`. The sample size
    * uses the standard deviation of all finite values in that column, and the
@@ -1943,8 +1945,8 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Select 278 of 1,000 records to check for errors at 95% confidence
-   * // with a target margin of error of 5 percentage points.
+   * // Review 278 of 1,000 classifications to estimate the percentage that are correct
+   * // at 95% confidence and with a target margin of error of 5 percentage points.
    * await table.sample({ confidenceLevel: 95, marginOfError: 5 }, { seed: 123 }).log();
    * ```
    *
