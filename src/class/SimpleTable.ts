@@ -2576,12 +2576,14 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * // Convert costs to decimals with two places after the decimal point.
+   * // For example, "12.345" becomes 12.35.
    * await table.convert({ cost: "DECIMAL(18,2)" }).log();
    * ```
    *
    * @example
    * ```ts
    * // Convert costs to decimals and replace unconvertible values with NULL.
+   * // For example, "12.3" becomes 12.30 and "unknown" becomes NULL.
    * await table.convert({ cost: "DECIMAL(18,2)" }, { strict: false }).log();
    * ```
    *
