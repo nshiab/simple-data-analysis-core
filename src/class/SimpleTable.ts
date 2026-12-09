@@ -1914,16 +1914,11 @@ export default class SimpleTable extends Simple {
   /**
    * Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
    *
-   * To spot-check results, give a confidence level and a target margin of error.
-   * Review the sampled rows and record which pass your check. For example, check
-   * whether each classification is correct or each estimate is close enough to
-   * the verified value. Use the percentage that pass to estimate the pass rate
-   * across the table. The sample size assumes a 50% pass rate, which requires the
-   * largest sample.
+   * To spot-check results, pass a confidence level and a target margin of error.
+   * The method calculates how many rows to draw for you to review.
    *
-   * To estimate an average, also provide the numeric `column`. The sample size
-   * uses the standard deviation of all finite values in that column, and the
-   * sample is drawn from those same rows.
+   * To estimate an average, also pass the numeric `column`. The sample is sized
+   * and drawn using rows with finite values in that column.
    *
    * @example
    * ```ts
@@ -1945,8 +1940,7 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Review 278 of 1,000 classifications to estimate the percentage that are correct
-   * // at 95% confidence and with a target margin of error of 5 percentage points.
+   * // Draw 278 of 1,000 rows to spot-check classification results.
    * await table.sample({ confidenceLevel: 95, marginOfError: 5 }, { seed: 123 }).log();
    * ```
    *
