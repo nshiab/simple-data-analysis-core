@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **aggregateGeo**(`method`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:9140](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L9140)
+Defined in: [src/class/SimpleTable.ts:9239](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L9239)
 
 Aggregates geometries in a specified column based on a chosen aggregation method.
 

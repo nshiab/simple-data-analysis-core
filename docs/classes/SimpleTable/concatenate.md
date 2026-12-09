@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **concatenate**(`columns`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5491](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L5491)
+Defined in: [src/class/SimpleTable.ts:5590](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5590)
 
 Concatenates values from specified columns into a new column.
 

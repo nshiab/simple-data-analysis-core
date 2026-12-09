@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **fixGeo**(`column?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:8352](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L8352)
+Defined in: [src/class/SimpleTable.ts:8453](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L8453)
 
 Attempts to make invalid geometries valid without removing any vertices.
 

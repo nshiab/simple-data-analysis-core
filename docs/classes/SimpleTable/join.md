@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,11 +8,10 @@
 
 > **join**(`rightTable`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:4962](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L4962)
+Defined in: [src/class/SimpleTable.ts:5063](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5063)
 
 Merges the data of this table (considered the left table) with another table (the right table) based on a common column or multiple columns.
 Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
-This operation might create temporary files in a `.tmp` folder; consider adding `.tmp` to your `.gitignore`.
 
 ## Parameters
 

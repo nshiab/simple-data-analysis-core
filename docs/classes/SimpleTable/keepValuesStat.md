@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **keepValuesStat**(`column`, `stat`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2238](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L2238)
+Defined in: [src/class/SimpleTable.ts:2304](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L2304)
 
 Keeps the full rows whose value in a column matches its minimum or maximum.
 All tied rows are kept. Null values are ignored, so a group with only null

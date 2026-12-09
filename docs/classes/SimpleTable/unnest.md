@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **unnest**(`column`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5848](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L5848)
+Defined in: [src/class/SimpleTable.ts:5947](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5947)
 
 Expands delimited text, DuckDB lists and fixed-size arrays, and JSON arrays
 and objects into rows.

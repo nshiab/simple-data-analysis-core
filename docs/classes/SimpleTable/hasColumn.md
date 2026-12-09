@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **hasColumn**(`column`): `Promise`\<`boolean`\>
 
-Defined in: [src/class/SimpleTable.ts:1909](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L1909)
+Defined in: [src/class/SimpleTable.ts:1909](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L1909)
 
 Checks if a column with the specified name exists in the table.
 

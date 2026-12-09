@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -10,7 +10,7 @@
 
 > **get** **name**(): `string`
 
-Defined in: [src/class/SimpleTable.ts:234](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L234)
+Defined in: [src/class/SimpleTable.ts:235](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L235)
 
 Name of the table in the database.
 

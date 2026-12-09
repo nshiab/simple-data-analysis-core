@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.29**](../../index.md)
+[**Simple Data Analysis Core v2.1.30**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getColumnCount**(): `Promise`\<`number`\>
 
-Defined in: [src/class/SimpleTable.ts:7434](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.29/src/class/SimpleTable.ts#L7434)
+Defined in: [src/class/SimpleTable.ts:7533](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L7533)
 
 Returns the number of columns in the table.
 

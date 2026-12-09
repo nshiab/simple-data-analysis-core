@@ -1,10 +1,14 @@
-[**Simple Data Analysis Core v2.1.29**](index.md)
+[**Simple Data Analysis Core v2.1.30**](index.md)
 
 ***
 
-# Simple Data Analysis Core v2.1.29
+# Simple Data Analysis Core v2.1.30
 
 Combined API reference for `@nshiab/simple-data-analysis-core` and its `/helpers` entry point.
+
+## Formatting
+
+- [prettyDuration](functions/prettyDuration.md)
 
 ## Main
 
@@ -15,6 +19,7 @@ Combined API reference for `@nshiab/simple-data-analysis-core` and its `/helpers
 - [SDAError](classes/SDAError.md)
 - [SimpleDB](classes/SimpleDB.md)
 - [createDirectory](functions/createDirectory.md)
+- [formatNumber](functions/formatNumber.md)
 - [mergeOptions](functions/mergeOptions.md)
 - [parseValue](functions/parseValue.md)
 - [queryDB](functions/queryDB.md)
