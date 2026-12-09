@@ -1,4 +1,4 @@
-import { test, expect } from "vite-plus/test";
+import { test, expect, vi } from "vite-plus/test";
 import { assertRejects } from "../../helpers/assertions.ts";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -622,3 +622,133 @@ for (const [type, value] of [
     }
   });
 }
+
+test("convert casts numeric sources to decimals and uses the new types in a chain", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray(
+        [
+          { id: 1, cost: "9,007,199,254,740,993.015", units: 7, rate: 12.125 },
+          { id: 2, cost: "-12.345", units: -7, rate: -12.125 },
+          { id: 3, cost: "0", units: 0, rate: 0 },
+          { id: 4, cost: null, units: null, rate: null },
+        ],
+        { columnTypes: { units: "INTEGER", rate: "DOUBLE" } },
+      )
+      .convert({ cost: "DECIMAL(19,3)", units: "decimal(8, 0)", rate: "decimal(8, 2)" })
+      .convert({ cost: "DECIMAL(18,2)" })
+      .sort({ id: "asc" });
+
+    expect(await table.getTypes()).toMatchObject({
+      cost: "DECIMAL(18,2)",
+      units: "DECIMAL(8,0)",
+      rate: "DECIMAL(8,2)",
+    });
+    expect(await table.getData()).toStrictEqual([
+      { id: 1, cost: "9007199254740993.02", units: "7", rate: "12.13" },
+      { id: 2, cost: "-12.35", units: "-7", rate: "-12.13" },
+      { id: 3, cost: "0.00", units: "0", rate: "0.00" },
+      { id: 4, cost: null, units: null, rate: null },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("convert keeps decimal arithmetic and exports exact", async () => {
+  const sdb = new SimpleDB();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const fraction = "0.1234567890123456789012345678901234567";
+    const table = sdb
+      .newTable("exact_costs")
+      .loadArray([
+        { cost: "0.1", fraction },
+        { cost: "0.2", fraction: null },
+      ])
+      .convert({ cost: "DECIMAL(18,2)", fraction: "DECIMAL(38,37)" });
+
+    expect(
+      await sdb.customQuery(
+        "SELECT SUM(cost) = 0.30::DECIMAL(18,2) AS exact, typeof(MAX(cost)) AS type FROM exact_costs",
+        { returnData: true },
+      ),
+    ).toStrictEqual([{ exact: true, type: "DECIMAL(18,2)" }]);
+    expect(await table.getDataAsCSV()).toContain(fraction);
+    await table.log();
+    expect(log.mock.calls.flat().join("\n")).toContain(fraction);
+
+    const file = "test/output/converted-decimals.parquet";
+    await table.writeData(file);
+    const reloaded = sdb.newTable().loadData(file);
+    expect(await reloaded.getTypes()).toStrictEqual({
+      cost: "DECIMAL(18,2)",
+      fraction: "DECIMAL(38,37)",
+    });
+    expect(await reloaded.getData()).toStrictEqual(await table.getData());
+  } finally {
+    log.mockRestore();
+    await sdb.close();
+  }
+});
+
+test("convert returns null for invalid or overflowing decimals in non-strict mode", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([
+        { id: 1, cost: "bad" },
+        { id: 2, cost: "999.995" },
+        { id: 3, cost: "1.235" },
+      ])
+      .convert({ cost: "DECIMAL(5,2)" }, { strict: false })
+      .sort({ id: "asc" });
+
+    expect(await table.getData()).toStrictEqual([
+      { id: 1, cost: null },
+      { id: 2, cost: null },
+      { id: 3, cost: "1.24" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each(["bad", "999.995"])(
+  "convert rejects the invalid decimal value %s by default",
+  async (cost) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ cost }]).convert({ cost: "DECIMAL(5,2)" });
+      await expect(table.run()).rejects.toThrow("DECIMAL(5,2)");
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test.each([
+  "DECIMAL",
+  "DECIMAL(18)",
+  "DECIMAL(0,0)",
+  "DECIMAL(39,2)",
+  "DECIMAL(5,6)",
+  "DECIMAL(5,-1)",
+  "DECIMAL(5.5,2)",
+  "DECIMAL(5,2.0)",
+  "DECIMAL(5,2)[]",
+  "DECIMAL(5,2) GEOMETRY('EPSG:4326')",
+])("convert rejects the decimal type %s even in non-strict mode", async (type) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ cost: "1" }]);
+    const target = type as Parameters<typeof table.convert>[0][string];
+    table.convert({ cost: target }, { strict: false });
+    await expect(table.getTypes()).rejects.toThrow("Invalid decimal type");
+  } finally {
+    await sdb.close();
+  }
+});

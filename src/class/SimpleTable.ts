@@ -2528,6 +2528,10 @@ export default class SimpleTable extends Simple {
    *
    * When converting strings to numbers, commas (often used as thousand separators) will be automatically removed before conversion.
    *
+   * Use `DECIMAL(precision, scale)` for a fixed number of decimal places.
+   * Precision is the total number of digits. Scale is the number of digits
+   * after the decimal point. Values are rounded to the requested scale.
+   *
    * @example
    * ```ts
    * // Convert 'column1' to string and 'column2' to integer (JavaScript types)
@@ -2571,6 +2575,36 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
+   * // "12.345" would round to 12.35.
+   * // The conversion throws because "1000" is too large and "unknown" is invalid.
+   * await table.loadArray([{ cost: "12.345" }, { cost: "1000" }, { cost: "unknown" }])
+   *   .convert({ cost: "DECIMAL(5,2)" }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // "12.345" becomes 12.35. "1000" and "unknown" both become NULL.
+   * await table.loadArray([{ cost: "12.345" }, { cost: "1000" }, { cost: "unknown" }])
+   *   .convert({ cost: "DECIMAL(5,2)" }, { strict: false }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Convert numbers to decimals. 12 becomes 12.00 and 12.125 becomes 12.13.
+   * await table.loadArray([{ cost: 12 }, { cost: 12.125 }])
+   *   .convert({ cost: "DECIMAL(5,2)" }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Convert two decimal columns back to text and numbers.
+   * // The decimal 12.30 becomes "12.30" as text or 12.3 as a number.
+   * // Use text when you need to keep every digit.
+   * await table.convert({ exactCost: "string", numericCost: "number" }).log();
+   * ```
+   *
+   * @example
+   * ```ts
    * // Parse JSON, a fixed-size float vector, and WKT geometry from text.
    * await table.loadArray([{
    *   details: '{"count":3}',
@@ -2580,7 +2614,7 @@ export default class SimpleTable extends Simple {
    *   .convert({ details: "JSON", embedding: "FLOAT[3]", geom: "GEOMETRY('EPSG:4326')" })
    *   .log();
    * ```
-   * @param types - An object mapping column names to their target data types for conversion, including JSON, FLOAT[n] vectors, and GEOMETRY with a CRS.
+   * @param types - An object mapping column names to their target types, including DECIMAL, JSON, FLOAT[n] vectors, and GEOMETRY with a CRS.
    * @param options - An optional object with configuration options:
    * @param options.strict - If `false`, values that cannot be converted will be replaced by `NULL` instead of throwing an error. Defaults to `true`.
    * @param options.datetimeFormat - A string specifying the format for date and time conversions. Uses `strftime` and `strptime` functions from DuckDB. For format specifiers, see [DuckDB's documentation](https://duckdb.org/docs/sql/functions/dateformat).
@@ -2608,6 +2642,8 @@ export default class SimpleTable extends Simple {
         | "JSON"
         | `float[${number}]`
         | `FLOAT[${number}]`
+        | `decimal(${number},${number})`
+        | `DECIMAL(${number},${number})`
         | `geometry('${string}')`
         | `GEOMETRY('${string}')`;
     },

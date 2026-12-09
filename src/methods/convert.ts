@@ -4,31 +4,30 @@ import queueOp from "../helpers/queueOp.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import type { TableSchema } from "../helpers/pendingOps.ts";
 
+type ConvertTargetType =
+  | Parameters<typeof parseType>[0]
+  | `${"DECIMAL" | "decimal"}(${number},${number})`;
+
+function parseConvertType(type: ConvertTargetType): string {
+  const trimmedType = type.trim();
+  if (!/^decimal/i.test(trimmedType)) {
+    return parseType(type as Parameters<typeof parseType>[0]);
+  }
+
+  const match = /^decimal\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(trimmedType);
+  const precision = Number(match?.[1]);
+  const scale = Number(match?.[2]);
+  if (!match || precision < 1 || precision > 38 || scale > precision) {
+    throw new Error(
+      `Invalid decimal type ${JSON.stringify(type)}. Use DECIMAL(precision, scale) with a precision from 1 to 38 and a scale from 0 to the precision.`,
+    );
+  }
+  return `DECIMAL(${precision},${scale})`;
+}
+
 export default function convert(
   simpleTable: SimpleTable,
-  types: {
-    [key: string]:
-      | "integer"
-      | "float"
-      | "number"
-      | "string"
-      | "date"
-      | "time"
-      | "datetime"
-      | "datetimeTz"
-      | "bigint"
-      | "double"
-      | "varchar"
-      | "timestamp"
-      | "timestamp with time zone"
-      | "boolean"
-      | "json"
-      | "JSON"
-      | `float[${number}]`
-      | `FLOAT[${number}]`
-      | `geometry('${string}')`
-      | `GEOMETRY('${string}')`;
-  },
+  types: { [key: string]: ConvertTargetType },
   options: {
     strict?: boolean;
     datetimeFormat?: string;
@@ -45,7 +44,7 @@ export default function convert(
     outputSchema: (allTypes) => ({
       ...allTypes,
       ...Object.fromEntries(
-        Object.entries(types).map(([column, type]) => [column, parseType(type)]),
+        Object.entries(types).map(([column, type]) => [column, parseConvertType(type)]),
       ),
     }),
     values: (allTypes) =>
@@ -80,28 +79,7 @@ export default function convert(
 export function convertSelect(
   input: string,
   columns: string[],
-  columnsTypes: (
-    | "integer"
-    | "float"
-    | "number"
-    | "string"
-    | "date"
-    | "time"
-    | "datetime"
-    | "datetimeTz"
-    | "bigint"
-    | "double"
-    | "varchar"
-    | "timestamp"
-    | "timestamp with time zone"
-    | "boolean"
-    | "json"
-    | "JSON"
-    | `float[${number}]`
-    | `FLOAT[${number}]`
-    | `geometry('${string}')`
-    | `GEOMETRY('${string}')`
-  )[],
+  columnsTypes: ConvertTargetType[],
   allColumns: string[],
   allTypes: TableSchema,
   options: { datetimeFormat?: string; strict?: boolean },
@@ -115,12 +93,13 @@ export function convertSelect(
     if (indexOf === -1) {
       query += ` ${quoteIdentifier(column)},`;
     } else {
-      const expectedType = parseType(columnsTypes[indexOf]);
+      const expectedType = parseConvertType(columnsTypes[indexOf]);
       const currentType = allTypes[column];
       const datetimeFormatExist = typeof options.datetimeFormat === "string";
 
       const stringToNumber =
-        currentType === "VARCHAR" && ["DOUBLE", "BIGINT"].includes(expectedType);
+        currentType === "VARCHAR" &&
+        (["DOUBLE", "BIGINT"].includes(expectedType) || expectedType.startsWith("DECIMAL("));
       const stringToDate =
         currentType === "VARCHAR" &&
         (expectedType.includes("TIME") || expectedType.includes("DATE"));
@@ -163,13 +142,9 @@ export function convertSelect(
         )} AS ${expectedType})) AS ${quoteIdentifier(column)},`;
       } else if (stringToNumber) {
         // Thousand separators would make the cast fail.
-        query += ` ${cast}(REPLACE(${quoteIdentifier(column)}, ',', '') AS ${parseType(
-          columnsTypes[indexOf],
-        )}) AS ${quoteIdentifier(column)},`;
+        query += ` ${cast}(REPLACE(${quoteIdentifier(column)}, ',', '') AS ${expectedType}) AS ${quoteIdentifier(column)},`;
       } else {
-        query += ` ${cast}(${quoteIdentifier(columns[indexOf])} AS ${parseType(
-          columnsTypes[indexOf],
-        )}) AS ${quoteIdentifier(columns[indexOf])},`;
+        query += ` ${cast}(${quoteIdentifier(column)} AS ${expectedType}) AS ${quoteIdentifier(column)},`;
       }
     }
   }
@@ -182,28 +157,7 @@ export function convertSelect(
 
 function getDatetimeFormatValues(
   columns: string[],
-  columnsTypes: (
-    | "integer"
-    | "float"
-    | "number"
-    | "string"
-    | "date"
-    | "time"
-    | "datetime"
-    | "datetimeTz"
-    | "bigint"
-    | "double"
-    | "varchar"
-    | "timestamp"
-    | "timestamp with time zone"
-    | "boolean"
-    | "json"
-    | "JSON"
-    | `float[${number}]`
-    | `FLOAT[${number}]`
-    | `geometry('${string}')`
-    | `GEOMETRY('${string}')`
-  )[],
+  columnsTypes: ConvertTargetType[],
   allColumns: string[],
   allTypes: TableSchema,
   options: { datetimeFormat?: string },
@@ -218,7 +172,7 @@ function getDatetimeFormatValues(
       return [];
     }
     const currentType = allTypes[column];
-    const expectedType = parseType(columnsTypes[index]);
+    const expectedType = parseConvertType(columnsTypes[index]);
     const stringToDate =
       currentType === "VARCHAR" && (expectedType.includes("TIME") || expectedType.includes("DATE"));
     const dateToString =
