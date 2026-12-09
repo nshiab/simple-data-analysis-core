@@ -1,11 +1,13 @@
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import getStatExpression, {
   allStats,
   isTemporalStatType,
   type Stat,
 } from "../helpers/getStatExpression.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
+import { isNumericScalarType } from "../helpers/prepareNumericFeatures.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
 import resolveOutputTable from "../helpers/resolveOutputTable.ts";
@@ -16,7 +18,7 @@ import type { TableSchema } from "../helpers/pendingOps.ts";
 
 type SummarizeOptions = {
   outputTable?: string | boolean;
-  columns?: string | string[];
+  columns?: string | string[] | true;
   by?: string | string[];
   stats?: Stat | Stat[] | { [key: string]: Stat };
   decimals?: number;
@@ -24,19 +26,29 @@ type SummarizeOptions = {
   keepRows?: boolean;
 };
 
+const extraTemporalTypes = new Set([
+  "TIME_NS",
+  "TIME WITH TIME ZONE",
+  "TIMESTAMP_S",
+  "TIMESTAMP_NS",
+  "TIMESTAMPTZ_NS",
+]);
+
+function numericFamily(type: string): string {
+  const scale = /^DECIMAL\(\d+,(\d+)\)$/.exec(type)?.[1];
+  if (scale !== undefined) return `DECIMAL scale ${scale}`;
+  if (type === "BIGNUM" || type === "UHUGEINT") return type;
+  return type === "FLOAT" || type === "REAL" || type === "DOUBLE" ? "floating point" : "integer";
+}
+
 export default function summarize(
   simpleTable: SimpleTable,
   options: SummarizeOptions = {},
 ): SimpleTable {
   options = structuredClone(options);
   const columns = getSummarizeColumns(options);
-  if (options.keepRows === true && columns.length > 1) {
-    throw new Error(
-      "summarize() with keepRows: true supports at most one summarized column. Summarize each column in a separate call.",
-    );
-  }
+  assertKeepRows(options, columns);
   options.outputTable = resolveOutputTable(simpleTable, options.outputTable);
-  const boundColumns = columns.length > 1 ? columns : [];
 
   if (typeof options.outputTable === "string") {
     const outputTable = simpleTable.sdb.newTable(options.outputTable);
@@ -45,18 +57,21 @@ export default function summarize(
       method: "summarize()",
       parameters: { options },
       execute: async () => {
+        const types = await simpleTable.getTypes();
+        const selected = getSummarizeColumns(options, types);
         await queryDB(
           simpleTable,
           `CREATE OR REPLACE TABLE ${quoteIdentifier(outputTable.name)} AS ${summarizeSelect(
             `${quoteIdentifier(simpleTable.name)}`,
-            await simpleTable.getTypes(),
+            types,
             options,
+            selected,
           )}`,
           mergeOptions(simpleTable, {
             table: outputTable.name,
             method: "summarize()",
             parameters: { options },
-            values: boundColumns,
+            values: selected.length > 1 ? selected : [],
           }),
         );
       },
@@ -69,14 +84,22 @@ export default function summarize(
     method: "summarize()",
     parameters: { options },
     needsSchema: true,
-    values: boundColumns,
-    buildSelect: (input, types) => summarizeSelect(input, types, options),
+    values: (types) => {
+      const selected = getSummarizeColumns(options, types);
+      return selected.length > 1 ? selected : [];
+    },
+    buildSelect: (input, types) =>
+      summarizeSelect(input, types, options, getSummarizeColumns(options, types)),
   });
   return simpleTable;
 }
 
-function getSummarizeColumns(options: SummarizeOptions): string[] {
+function getSummarizeColumns(options: SummarizeOptions, types: TableSchema = {}): string[] {
   const by = options.by ? stringToArray(options.by) : [];
+  if (options.columns === true) {
+    const groups = new Set(by.map(foldIdentifier));
+    return Object.keys(types).filter((column) => !groups.has(foldIdentifier(column)));
+  }
   return [
     ...new Set(
       (options.columns ? stringToArray(options.columns) : []).filter(
@@ -86,11 +109,21 @@ function getSummarizeColumns(options: SummarizeOptions): string[] {
   ];
 }
 
-function getSummarizeStats(options: SummarizeOptions): {
+function assertKeepRows(options: SummarizeOptions, columns: string[]): void {
+  if (options.keepRows === true && columns.length > 1) {
+    throw new Error(
+      "summarize() with keepRows: true supports at most one summarized column. Summarize each column in a separate call.",
+    );
+  }
+}
+
+function getSummarizeStats(
+  options: SummarizeOptions,
+  columns: string[],
+): {
   stats: Stat[];
   outputColumns: string[] | undefined;
 } {
-  const columns = getSummarizeColumns(options);
   let stats: Stat[];
   let outputColumns: string[] | undefined;
   if (options.stats === undefined) {
@@ -111,9 +144,10 @@ function joinedSummarizeSelect(
   input: string,
   types: TableSchema,
   options: SummarizeOptions,
+  columns: string[],
 ): string {
   const by = options.by ? stringToArray(options.by) : [];
-  const { stats, outputColumns } = getSummarizeStats(options);
+  const { stats, outputColumns } = getSummarizeStats(options, columns);
   const names = outputColumns ?? stats;
   if (names.length === 0) {
     throw new Error(
@@ -135,7 +169,7 @@ function joinedSummarizeSelect(
 
   const source = quoteIdentifier("summarize_source");
   const summary = quoteIdentifier("summarize_summary");
-  const summaryQuery = summarizeSelect(input, types, { ...options, keepRows: false });
+  const summaryQuery = summarizeSelect(input, types, { ...options, keepRows: false }, columns);
   const condition =
     by.length === 0
       ? "TRUE"
@@ -150,15 +184,19 @@ FROM ${input} AS ${source}
 LEFT JOIN (${summaryQuery}) AS ${summary} ON ${condition}`;
 }
 
-function summarizeSelect(input: string, types: TableSchema, options: SummarizeOptions): string {
+function summarizeSelect(
+  input: string,
+  types: TableSchema,
+  options: SummarizeOptions,
+  columns: string[],
+): string {
+  assertKeepRows(options, columns);
   if (options.keepRows === true) {
-    return joinedSummarizeSelect(input, types, options);
+    return joinedSummarizeSelect(input, types, options, columns);
   }
   const by = options.by ? stringToArray(options.by) : [];
-  // Duplicated columns would duplicate rows now that the branches are combined
-  // with UNION ALL instead of a deduplicating UNION.
-  const columns = getSummarizeColumns(options);
-  const { stats, outputColumns } = getSummarizeStats(options);
+  const { stats, outputColumns } = getSummarizeStats(options, columns);
+  const allColumns = options.columns === true;
 
   // The `column` output column is a row key that distinguishes rows for
   // different input columns, so it appears only when there is more than one.
@@ -167,32 +205,44 @@ function summarizeSelect(input: string, types: TableSchema, options: SummarizeOp
   // With datesToMs, dates are converted to milliseconds inside the aggregate
   // expressions (same conversions as convert()), so the input table is left
   // untouched instead of being rewritten.
-  const references: { [column: string]: string } = {};
-  const effectiveTypes: TableSchema = {};
-  for (const column of columns) {
+  const inputs = columns.map((column) => {
     const type = types[column];
+    const reference = quoteIdentifier(column);
+    const temporal = isTemporalStatType(type) || extraTemporalTypes.has(type);
     if (
       options.datesToMs === true &&
       typeof type === "string" &&
-      (type.includes("TIME") || type.includes("DATE"))
+      (allColumns ? temporal : type.includes("TIME") || type.includes("DATE"))
     ) {
-      references[column] = type.includes("TIME")
-        ? `(date_part('epoch', ${quoteIdentifier(column)}) * 1000)`
-        : `(epoch(${quoteIdentifier(column)}) * 1000)`;
-      effectiveTypes[column] = "BIGINT";
-    } else {
-      references[column] = `${quoteIdentifier(column)}`;
-      effectiveTypes[column] = type;
+      return {
+        type: allColumns ? "DOUBLE" : "BIGINT",
+        numeric: true,
+        temporal: false,
+        reference: type.includes("TIME")
+          ? `(date_part('epoch', ${reference}) * 1000)`
+          : `(epoch(${reference}) * 1000)`,
+      };
     }
-  }
+    return { type, numeric: isNumericScalarType(type), temporal, reference };
+  });
 
-  const columnTypes = columns.map((d) => effectiveTypes[d]);
-  const doubleAndDate = columnTypes.includes("DOUBLE") && columnTypes.some(isTemporalStatType);
-  if (doubleAndDate) {
+  const columnTypes = inputs.map(({ type }) => type);
+  if (!allColumns && columnTypes.includes("DOUBLE") && columnTypes.some(isTemporalStatType)) {
     throw new Error(
       "You are trying to summarize numbers and timestamps/dates/times. You can specify columns in the options (just numbers or just timestamps/dates/times) or convert your timestamps/dates/times to the number of ms since 1970-01-01 00:00:00 by passing the option { datesToMs: true }.",
     );
   }
+  const temporalTypes = new Set(inputs.filter(({ temporal }) => temporal).map(({ type }) => type));
+  // DuckDB can preserve values within each of these numeric families in a
+  // UNION, but unifying across them can round decimals or overflow wide ints.
+  const mixedNumericTypes =
+    allColumns &&
+    new Set(inputs.filter(({ numeric }) => numeric).map(({ type }) => numericFamily(type))).size >
+      1;
+  const mixedTemporalTypes =
+    allColumns &&
+    temporalTypes.size > 0 &&
+    (temporalTypes.size > 1 || inputs.some(({ numeric }) => numeric));
 
   const bySelect = by.map((d) => `${quoteIdentifier(d)}`).join(", ");
   const groupBy = by.length > 0 ? `\nGROUP BY ${bySelect}` : "";
@@ -217,21 +267,30 @@ function summarizeSelect(input: string, types: TableSchema, options: SummarizeOp
   // concurrent pipelines, which parallelizes the expensive aggregates
   // (medians, distinct counts) better than computing them all in one scan.
   const branches: string[] = [];
-  for (const column of columns) {
+  for (const { type, numeric, temporal, reference } of inputs) {
     let hasAggregate = false;
     const projections = stats.map((stat, j) => {
       const name = outputColumns ? outputColumns[j] : stat;
-      const expression = getStatExpression(
-        stat,
-        effectiveTypes[column],
-        references[column],
-        options.decimals,
-      );
+      const isOrderStatistic = stat === "min" || stat === "max" || stat === "median";
+      const isCount = stat === "count" || stat === "countNull" || stat === "countDistinct";
+      const supported = !allColumns || isCount || numeric || (temporal && isOrderStatistic);
+      const expression = supported
+        ? getStatExpression(
+            stat,
+            allColumns && temporal ? "TIMESTAMP" : type,
+            reference,
+            options.decimals,
+          )
+        : null;
       if (expression === null) {
         return `NULL AS ${quoteIdentifier(name)}`;
       }
       hasAggregate = true;
-      return `${expression} AS ${quoteIdentifier(name)}`;
+      const useVariant =
+        (mixedTemporalTypes && isOrderStatistic) ||
+        (mixedNumericTypes && (isOrderStatistic || stat === "sum"));
+      const value = useVariant ? `CAST(${expression} AS VARIANT)` : expression;
+      return `${value} AS ${quoteIdentifier(name)}`;
     });
     const select = `SELECT ${
       columnColumn ? `? AS ${quoteIdentifier("column")}, ` : ""

@@ -6493,28 +6493,33 @@ export default class SimpleTable extends Simple {
    * Creates a summary table from selected columns, optionally grouped by other columns.
    * This method allows you to aggregate data, calculate statistics (e.g., count,
    * mean, sum), and group results by categorical columns.
+   * Use `columns: true` to summarize every column except the columns in `by`.
+   * Numeric columns receive the usual statistics. Dates and times receive
+   * counts, a minimum, maximum, and median. Text and other types receive counts
+   * where supported. Unavailable statistics are `null`.
+   * A statistic with mixed number, date, or time types can use a `VARIANT`
+   * result column to preserve those values. `getData()` can return dates,
+   * times, and exact numbers as strings in these columns. Use Parquet to
+   * export exact large numbers from mixed result columns.
    * With `keepRows: true`, every original row is retained and the statistics
    * are added as new columns.
    *
    * @example
    * ```ts
    * // Summarize all columns with all available statistics, overwriting the current table
-   * const columns = await table.getColumns();
-   * await table.summarize({ columns }).log();
+   * await table.summarize({ columns: true }).log();
    * ```
    *
    * @example
    * ```ts
    * // Summarize all columns and store the results in a new table with a generated name
-   * const columns = await table.getColumns();
-   * const summaryTable = await table.summarize({ columns, outputTable: true }).log();
+   * const summaryTable = await table.summarize({ columns: true, outputTable: true }).log();
    * ```
    *
    * @example
    * ```ts
    * // Summarize all columns and store the results in a new table named 'mySummary'
-   * const columns = await table.getColumns();
-   * const mySummaryTable = await table.summarize({ columns, outputTable: "mySummary" }).log();
+   * const mySummaryTable = await table.summarize({ columns: true, outputTable: "mySummary" }).log();
    * ```
    *
    * @example
@@ -6593,19 +6598,19 @@ export default class SimpleTable extends Simple {
    * }).log();
    * ```
    * @param options - An object with configuration options for summarization:
-   * @param options.columns - The column name or an array of column names to summarize. If omitted, only the row count is returned.
+   * @param options.columns - A column name, an array of column names, or `true` to select all columns. If omitted, only the row count is returned by default.
    * @param options.by - The column name or an array of column names to group by.
    * @param options.stats - The statistics to compute. Can be a single statistic (e.g., `"mean"`), an array (e.g., `["min", "max"]`), or an object mapping output column names to statistics (e.g., `{ avgSalary: "mean" }`). Supported statistics are `"count"`, `"countDistinct"`, `"countNull"`, `"min"`, `"max"`, `"mean"`, `"median"`, `"sum"`, `"skew"`, `"stdDev"`, and `"variance"`.
    * @param options.decimals - The number of decimal places to round the summarized columns. Defaults to `undefined` (no rounding).
    * @param options.outputTable - If `true`, the results will be stored in a new table with a generated name. If a string, it will be used as the name for the new table. If `false` or omitted, the current table will be overwritten. Defaults to `false`.
-   * @param options.datesToMs - If `true`, timestamps, dates, and times will be converted to milliseconds before summarizing. This is useful when summarizing mixed data types (numbers and dates) as columns must be of the same type for aggregation.
+   * @param options.datesToMs - If `true`, convert timestamps, dates, and times to milliseconds before computing statistics. Use this to get numeric statistics for dates and times.
    * @param options.keepRows - If `true`, keeps every original row and adds the statistics as columns. Supports at most one summarized column. Defaults to `false`.
    * @returns A table instance containing the summarized data, or the original rows plus statistics when `keepRows` is `true`, so methods can be chained. When summarizing more than one column, a `column` column identifies which input column each row summarizes.
    * @category Analyzing Data
    */
   summarize(
     options: {
-      columns?: string | string[];
+      columns?: string | string[] | true;
       by?: string | string[];
       stats?:
         | (
