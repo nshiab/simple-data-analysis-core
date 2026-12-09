@@ -14,11 +14,32 @@ test("searchText keeps rows with a phrase in any text column", async () => {
     const rows = await sdb
       .newTable()
       .loadArray(records)
-      .searchText("city council")
+      .searchText("city council", ["title", "details"])
       .sort({ id: "asc" })
       .getData();
 
     expect(rows).toStrictEqual(records.slice(0, 2));
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("searchText matches any search term in any selected column", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const terms = ["city council", "budget"];
+    const table = sdb
+      .newTable()
+      .loadArray([
+        { id: 1, title: "City Council", details: "Budget meeting", notes: "" },
+        { id: 2, title: "Town hall", details: "Budget report", notes: "" },
+        { id: 3, title: "City planning council", details: null, notes: "" },
+        { id: 4, title: "Town hall", details: null, notes: "city council" },
+      ])
+      .searchText(terms, ["title", "details"]);
+
+    terms[0] = "planning";
+    expect(await table.sort({ id: "asc" }).getValues("id")).toStrictEqual([1, 2]);
   } finally {
     await sdb.close();
   }
@@ -33,16 +54,11 @@ test("searchText uses only the requested columns and can match case", async () =
       { id: 3, title: "Opening", description: "école" },
     ];
     const columns = ["TITLE"];
-    const first = sdb.newTable().loadArray(records).searchText("école", { columns });
+    const first = sdb.newTable().loadArray(records).searchText("école", columns);
     columns[0] = "description";
     expect(await first.sort({ id: "asc" }).getValues("id")).toStrictEqual([1, 2]);
 
-    const either = sdb
-      .newTable()
-      .loadArray(records)
-      .searchText("école", {
-        columns: ["title", "description"],
-      });
+    const either = sdb.newTable().loadArray(records).searchText("école", ["title", "description"]);
     expect(await either.sort({ id: "asc" }).getValues("id")).toStrictEqual([1, 2, 3]);
 
     await sdb.customQuery("SET default_collation = 'NOCASE'");
@@ -50,7 +66,7 @@ test("searchText uses only the requested columns and can match case", async () =
       .newTable()
       .loadArray(records)
       .renameColumns({ title: 'Heading "FR"' })
-      .searchText("école", { columns: 'Heading "FR"', caseSensitive: true });
+      .searchText("école", 'Heading "FR"', { caseSensitive: true });
     expect(await exact.getValues("id")).toStrictEqual([2]);
   } finally {
     await sdb.close();
@@ -69,7 +85,7 @@ test("searchText treats punctuation, quotes and backslashes as literal text", as
         { id: 3, title: "Sale 50%Xoff\\today's deals" },
         { id: 4, title: "Sale 50%_off/today's deals" },
       ])
-      .searchText(text)
+      .searchText(text, "title")
       .getValues("id");
 
     expect(rows).toStrictEqual([1]);
@@ -78,28 +94,37 @@ test("searchText treats punctuation, quotes and backslashes as literal text", as
   }
 });
 
-test("searchText on a table without text columns returns no rows and keeps the schema", async () => {
+test("searchText filters geospatial rows and keeps the schema", async () => {
   const sdb = new SimpleDB();
   try {
     const table = sdb
       .newTable()
-      .loadArray([{ lat: 45.5, lon: -73.6, active: true }])
+      .loadArray([
+        { lat: 45.5, lon: -73.6, label: "ward office" },
+        { lat: 46, lon: -73, label: "city hall" },
+      ])
       .createPoints("lat", "lon", "geom");
     const originalTypes = await table.getTypes();
 
-    expect(await table.searchText("45").getRowCount()).toBe(0);
+    expect(await table.searchText("ward", "label").getRowCount()).toBe(1);
     expect(await table.getTypes()).toStrictEqual(originalTypes);
   } finally {
     await sdb.close();
   }
 });
 
-test("searchText rejects an empty phrase or list of columns", async () => {
+test("searchText requires search terms and explicit columns", async () => {
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable();
-    expect(() => table.searchText("")).toThrow("non-empty search string");
-    expect(() => table.searchText("word", { columns: [] })).toThrow("at least one text column");
+    expect(() => table.searchText("", "title")).toThrow("non-empty search strings");
+    expect(() => table.searchText([], "title")).toThrow("non-empty search strings");
+    expect(() => table.searchText(["word", ""], "title")).toThrow("non-empty search strings");
+    expect(() => table.searchText("word", [])).toThrow("one or more text column names");
+    expect(() => {
+      // @ts-expect-error Verify omitted columns are also rejected for JavaScript callers.
+      table.searchText("word");
+    }).toThrow("one or more text column names");
   } finally {
     await sdb.close();
   }
@@ -112,7 +137,7 @@ test.each([
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable().loadArray([{ id: 1, name: "word" }]);
-    await expect(table.searchText("word", { columns: column }).getData()).rejects.toThrow(message);
+    await expect(table.searchText("word", column).getData()).rejects.toThrow(message);
   } finally {
     await sdb.close();
   }

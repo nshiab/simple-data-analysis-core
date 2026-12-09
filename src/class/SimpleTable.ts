@@ -2151,39 +2151,40 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Keeps rows that contain the given text anywhere in any selected column.
-   * A phrase matches consecutive text. Characters such as `%` and `_` match
-   * themselves. `NULL` cells do not match.
+   * Keeps rows where any selected text column contains a search term.
    *
    * @example
    * ```ts
-   * // Search all text columns for the phrase "city council"
-   * await table.searchText("city council").log();
+   * // Case-insensitive search for "council" in the title
+   * await table.searchText("council", "title").log();
    * ```
    *
    * @example
    * ```ts
-   * // Keep rows where the title or description contains "City Council" with that exact casing
-   * await table.searchText("City Council", {
-   *   columns: ["title", "description"],
-   *   caseSensitive: true,
-   * }).log();
+   * // Case-sensitive search for "city council" in the title or description
+   * await table.searchText("city council", ["title", "description"], { caseSensitive: true }).log();
    * ```
-   * @param text - The non-empty word, phrase, or other text to find.
+   *
+   * @example
+   * ```ts
+   * // Case-insensitive search for either "council" or "committee" in the title
+   * await table.searchText(["council", "committee"], "title").log();
+   * ```
+   * @param text - One word or phrase, or a list of alternatives. A row matches if it contains any of them.
+   * @param columns - The name of one text column or a list of text columns to search.
    * @param options - Search settings.
-   * @param options.columns - One text column or a list of text columns to search. Defaults to all text columns. A table with no text columns returns zero rows.
    * @param options.caseSensitive - When `true`, uppercase and lowercase letters must match. Defaults to `false`.
    * @returns The table, so methods can be chained.
    * @category Selecting or Filtering Data
    */
   searchText(
-    text: string,
+    text: string | string[],
+    columns: string | string[],
     options: {
-      columns?: string | string[];
       caseSensitive?: boolean;
     } = {},
   ): this {
-    searchText(this, text, options);
+    searchText(this, text, columns, options);
     return this;
   }
 
