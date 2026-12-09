@@ -2,6 +2,117 @@ import { test, expect } from "vite-plus/test";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 
+test("should summarize every column of a mixed table into a new table", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb.newTable();
+  table.loadArray(
+    [
+      { amount: 1.5, day: new Date("2025-01-01"), label: "a", active: true },
+      { amount: 2.5, day: new Date("2025-01-03"), label: null, active: false },
+    ],
+    { columnTypes: { day: "DATE" } },
+  );
+  const summary = table.summarize({ columns: "all", outputTable: true });
+  table.filter("amount > 2");
+
+  expect(await summary.getTypes()).toMatchObject({
+    count: "INTEGER",
+    min: "VARIANT",
+    mean: "DOUBLE",
+  });
+  expect(await summary.getData()).toMatchObject([
+    { column: "active", count: 2, countDistinct: 2, min: null, mean: null },
+    { column: "amount", count: 2, min: 1.5, max: 2.5, median: 2, mean: 2, sum: 4 },
+    {
+      column: "day",
+      count: 2,
+      min: "2025-01-01",
+      max: "2025-01-03",
+      median: "2025-01-02 00:00:00",
+      mean: null,
+      sum: null,
+    },
+    { column: "label", count: 2, countDistinct: 1, countNull: 1, min: null, mean: null },
+  ]);
+  expect(await table.getRowCount()).toBe(1);
+  await sdb.close();
+});
+
+test("should keep exact sums and ranges for different numeric types", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb.newTable("different_numbers");
+  const big = "90071992547409931234567890";
+  const unsigned = "340282366920938463463374607431768211455";
+  const decimal = "9007199254740993.01";
+  await sdb.customQuery(`CREATE TABLE different_numbers AS
+SELECT '${big}'::BIGNUM AS large,
+       '${unsigned}'::UHUGEINT AS unsigned,
+       '${decimal}'::DECIMAL(18,2) AS price,
+       0.001::DECIMAL(8,3) AS fraction,
+       1.5::DOUBLE AS approximate,
+       DATE '2025-01-01' AS day`);
+  table.summarize({ columns: "all" });
+
+  expect(await table.getTypes()).toMatchObject({ min: "VARIANT", sum: "VARIANT", mean: "DOUBLE" });
+  expect(await table.getData()).toMatchObject([
+    { column: "approximate", min: 1.5, sum: 1.5, mean: 1.5 },
+    { column: "day", min: "2025-01-01", sum: null, mean: null },
+    { column: "fraction", min: "0.001", sum: "0.001" },
+    { column: "large", min: big, sum: big },
+    { column: "price", min: decimal, median: decimal, sum: decimal },
+    { column: "unsigned", min: unsigned, sum: Number(unsigned) },
+  ]);
+  await sdb.close();
+});
+
+test("should summarize queued columns by group with requested statistic names", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb.newTable();
+  table
+    .loadArray([
+      { region: "A", value: 2, label: "a" },
+      { region: "A", value: 4, label: "b" },
+      { region: "B", value: 8, label: "c" },
+    ])
+    .renameColumns({ value: 'price"CAD' })
+    .summarize({ columns: "all", by: "region", stats: { rows: "count", average: "mean" } })
+    .filter("rows = 2");
+  expect(await table.getData()).toStrictEqual([
+    { column: "label", region: "A", rows: 2, average: null },
+    { column: 'price"CAD', region: "A", rows: 2, average: 3 },
+  ]);
+  await sdb.close();
+});
+
+test("should distinguish all columns, a column named all, and omitted columns", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb.newTable().loadArray([{ all: 2, other: 6 }]);
+  const allColumns = table.summarize({ columns: "all", stats: "sum", outputTable: true });
+  const literal = table.summarize({ columns: ["all"], stats: "sum", outputTable: true });
+  const omitted = table.summarize({ outputTable: true });
+  expect(await allColumns.getData()).toStrictEqual([
+    { column: "all", sum: 2 },
+    { column: "other", sum: 6 },
+  ]);
+  expect(await literal.getData()).toStrictEqual([{ sum: 2 }]);
+  expect(await omitted.getData()).toStrictEqual([{ count: 1 }]);
+  await sdb.close();
+});
+
+test("should convert dates to milliseconds alongside numbers when requested", async () => {
+  const sdb = new SimpleDB();
+  const date = new Date("2025-01-01");
+  const table = sdb
+    .newTable()
+    .loadArray([{ date, value: 2.5 }])
+    .summarize({ columns: "all", datesToMs: true, stats: ["min", "mean"] });
+  expect(await table.getData()).toStrictEqual([
+    { column: "date", min: date.getTime(), mean: date.getTime() },
+    { column: "value", min: 2.5, mean: 2.5 },
+  ]);
+  await sdb.close();
+});
+
 test("should join grouped statistics to every original row including duplicates and null keys", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
