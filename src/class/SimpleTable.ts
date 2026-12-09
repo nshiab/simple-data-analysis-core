@@ -2575,9 +2575,9 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // "12.345" becomes 12.35. "1000" is too large and "unknown" is invalid.
-   * // Both cause an error with the default settings.
-   * await table.loadArray([{ cost: "12.345" }])
+   * // "12.345" would round to 12.35.
+   * // The conversion throws because "1000" is too large and "unknown" is invalid.
+   * await table.loadArray([{ cost: "12.345" }, { cost: "1000" }, { cost: "unknown" }])
    *   .convert({ cost: "DECIMAL(5,2)" }).log();
    * ```
    *
