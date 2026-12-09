@@ -92,6 +92,7 @@ import removeValues from "../methods/removeValues.ts";
 import keepValues from "../methods/keepValues.ts";
 import keepValuesStat from "../methods/keepValuesStat.ts";
 import filter from "../methods/filter.ts";
+import searchText from "../methods/searchText.ts";
 import removeDuplicates from "../methods/removeDuplicates.ts";
 import sample from "../methods/sample.ts";
 import skip from "../methods/skip.ts";
@@ -2146,6 +2147,43 @@ export default class SimpleTable extends Simple {
    */
   filter(conditions: string): this {
     filter(this, conditions);
+    return this;
+  }
+
+  /**
+   * Keeps rows that contain the given text anywhere in any selected column.
+   * A phrase matches consecutive text. Characters such as `%` and `_` match
+   * themselves. `NULL` cells do not match.
+   *
+   * @example
+   * ```ts
+   * // Search all text columns for the phrase "city council"
+   * await table.searchText("city council").log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Keep rows where the title or description contains "City Council" with that exact casing
+   * await table.searchText("City Council", {
+   *   columns: ["title", "description"],
+   *   caseSensitive: true,
+   * }).log();
+   * ```
+   * @param text - The non-empty word, phrase, or other text to find.
+   * @param options - Search settings.
+   * @param options.columns - One text column or a list of text columns to search. Defaults to all text columns. A table with no text columns returns zero rows.
+   * @param options.caseSensitive - When `true`, uppercase and lowercase letters must match. Defaults to `false`.
+   * @returns The table, so methods can be chained.
+   * @category Selecting or Filtering Data
+   */
+  searchText(
+    text: string,
+    options: {
+      columns?: string | string[];
+      caseSensitive?: boolean;
+    } = {},
+  ): this {
+    searchText(this, text, options);
     return this;
   }
 
