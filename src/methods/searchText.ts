@@ -39,9 +39,12 @@ export default function searchText(
           }
           return name;
         }) ?? textColumns(schema);
+      const search = caseSensitive ? "?::VARCHAR" : "LOWER(?)";
+      // Honor the search option independently of the connection's default collation.
       const conditions = names.map((column) => {
         const name = quoteIdentifier(column);
-        return caseSensitive ? `CONTAINS(${name}, ?)` : `CONTAINS(LOWER(${name}), LOWER(?))`;
+        const columnText = caseSensitive ? name : `LOWER(${name})`;
+        return `CONTAINS(${columnText} COLLATE "binary", ${search} COLLATE "binary")`;
       });
       return `SELECT * FROM ${input} WHERE ${conditions.join(" OR ") || "FALSE"}`;
     },

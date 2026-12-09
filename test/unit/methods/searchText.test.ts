@@ -45,6 +45,7 @@ test("searchText uses only the requested columns and can match case", async () =
       });
     expect(await either.sort({ id: "asc" }).getValues("id")).toStrictEqual([1, 2, 3]);
 
+    await sdb.customQuery("SET default_collation = 'NOCASE'");
     const exact = sdb
       .newTable()
       .loadArray(records)
