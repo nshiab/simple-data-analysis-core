@@ -6493,7 +6493,7 @@ export default class SimpleTable extends Simple {
    * Creates a summary table from selected columns, optionally grouped by other columns.
    * This method allows you to aggregate data, calculate statistics (e.g., count,
    * mean, sum), and group results by categorical columns.
-   * Use `columns: true` to summarize every column except the columns in `by`.
+   * Use `columns: "all"` to summarize every column except the columns in `by`.
    * Numeric columns receive the usual statistics. Dates and times receive
    * counts, a minimum, maximum, and median. Text and other types receive counts
    * where supported. Unavailable statistics are `null`.
@@ -6507,19 +6507,19 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * // Summarize all columns with all available statistics, overwriting the current table
-   * await table.summarize({ columns: true }).log();
+   * await table.summarize({ columns: "all" }).log();
    * ```
    *
    * @example
    * ```ts
    * // Summarize all columns and store the results in a new table with a generated name
-   * const summaryTable = await table.summarize({ columns: true, outputTable: true }).log();
+   * const summaryTable = await table.summarize({ columns: "all", outputTable: true }).log();
    * ```
    *
    * @example
    * ```ts
    * // Summarize all columns and store the results in a new table named 'mySummary'
-   * const mySummaryTable = await table.summarize({ columns: true, outputTable: "mySummary" }).log();
+   * const mySummaryTable = await table.summarize({ columns: "all", outputTable: "mySummary" }).log();
    * ```
    *
    * @example
@@ -6598,7 +6598,7 @@ export default class SimpleTable extends Simple {
    * }).log();
    * ```
    * @param options - An object with configuration options for summarization:
-   * @param options.columns - A column name, an array of column names, or `true` to select all columns. If omitted, only the row count is returned by default.
+   * @param options.columns - A column name, an array of column names, or `"all"` to select all columns. Use `["all"]` to select a column named `all`. If omitted, only the row count is returned by default.
    * @param options.by - The column name or an array of column names to group by.
    * @param options.stats - The statistics to compute. Can be a single statistic (e.g., `"mean"`), an array (e.g., `["min", "max"]`), or an object mapping output column names to statistics (e.g., `{ avgSalary: "mean" }`). Supported statistics are `"count"`, `"countDistinct"`, `"countNull"`, `"min"`, `"max"`, `"mean"`, `"median"`, `"sum"`, `"skew"`, `"stdDev"`, and `"variance"`.
    * @param options.decimals - The number of decimal places to round the summarized columns. Defaults to `undefined` (no rounding).
@@ -6610,7 +6610,7 @@ export default class SimpleTable extends Simple {
    */
   summarize(
     options: {
-      columns?: string | string[] | true;
+      columns?: string | string[];
       by?: string | string[];
       stats?:
         | (

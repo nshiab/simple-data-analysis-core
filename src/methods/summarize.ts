@@ -18,7 +18,7 @@ import type { TableSchema } from "../helpers/pendingOps.ts";
 
 type SummarizeOptions = {
   outputTable?: string | boolean;
-  columns?: string | string[] | true;
+  columns?: string | string[];
   by?: string | string[];
   stats?: Stat | Stat[] | { [key: string]: Stat };
   decimals?: number;
@@ -96,7 +96,7 @@ export default function summarize(
 
 function getSummarizeColumns(options: SummarizeOptions, types: TableSchema = {}): string[] {
   const by = options.by ? stringToArray(options.by) : [];
-  if (options.columns === true) {
+  if (options.columns === "all") {
     const groups = new Set(by.map(foldIdentifier));
     return Object.keys(types).filter((column) => !groups.has(foldIdentifier(column)));
   }
@@ -196,7 +196,7 @@ function summarizeSelect(
   }
   const by = options.by ? stringToArray(options.by) : [];
   const { stats, outputColumns } = getSummarizeStats(options, columns);
-  const allColumns = options.columns === true;
+  const allColumns = options.columns === "all";
 
   // The `column` output column is a row key that distinguishes rows for
   // different input columns, so it appears only when there is more than one.

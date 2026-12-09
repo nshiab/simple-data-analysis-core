@@ -12,7 +12,7 @@ test("should summarize every column of a mixed table into a new table", async ()
     ],
     { columnTypes: { day: "DATE" } },
   );
-  const summary = table.summarize({ columns: true, outputTable: true });
+  const summary = table.summarize({ columns: "all", outputTable: true });
   table.filter("amount > 2");
 
   expect(await summary.getTypes()).toMatchObject({
@@ -51,7 +51,7 @@ SELECT '${big}'::BIGNUM AS large,
        0.001::DECIMAL(8,3) AS fraction,
        1.5::DOUBLE AS approximate,
        DATE '2025-01-01' AS day`);
-  table.summarize({ columns: true });
+  table.summarize({ columns: "all" });
 
   expect(await table.getTypes()).toMatchObject({ min: "VARIANT", sum: "VARIANT", mean: "DOUBLE" });
   expect(await table.getData()).toMatchObject([
@@ -75,7 +75,7 @@ test("should summarize queued columns by group with requested statistic names", 
       { region: "B", value: 8, label: "c" },
     ])
     .renameColumns({ value: 'price"CAD' })
-    .summarize({ columns: true, by: "region", stats: { rows: "count", average: "mean" } })
+    .summarize({ columns: "all", by: "region", stats: { rows: "count", average: "mean" } })
     .filter("rows = 2");
   expect(await table.getData()).toStrictEqual([
     { column: "label", region: "A", rows: 2, average: null },
@@ -84,11 +84,16 @@ test("should summarize queued columns by group with requested statistic names", 
   await sdb.close();
 });
 
-test("should use all as a literal column name and preserve the omitted selector", async () => {
+test("should distinguish all columns, a column named all, and omitted columns", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable().loadArray([{ all: 2, other: 6 }]);
-  const literal = table.summarize({ columns: "all", stats: "sum", outputTable: true });
+  const allColumns = table.summarize({ columns: "all", stats: "sum", outputTable: true });
+  const literal = table.summarize({ columns: ["all"], stats: "sum", outputTable: true });
   const omitted = table.summarize({ outputTable: true });
+  expect(await allColumns.getData()).toStrictEqual([
+    { column: "all", sum: 2 },
+    { column: "other", sum: 6 },
+  ]);
   expect(await literal.getData()).toStrictEqual([{ sum: 2 }]);
   expect(await omitted.getData()).toStrictEqual([{ count: 1 }]);
   await sdb.close();
@@ -100,7 +105,7 @@ test("should convert dates to milliseconds alongside numbers when requested", as
   const table = sdb
     .newTable()
     .loadArray([{ date, value: 2.5 }])
-    .summarize({ columns: true, datesToMs: true, stats: ["min", "mean"] });
+    .summarize({ columns: "all", datesToMs: true, stats: ["min", "mean"] });
   expect(await table.getData()).toStrictEqual([
     { column: "date", min: date.getTime(), mean: date.getTime() },
     { column: "value", min: 2.5, mean: 2.5 },
