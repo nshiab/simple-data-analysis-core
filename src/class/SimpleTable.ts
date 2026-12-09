@@ -1914,6 +1914,12 @@ export default class SimpleTable extends Simple {
   /**
    * Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
    *
+   * To spot-check results, pass a confidence level and a target margin of error.
+   * The method calculates how many rows to draw for you to review.
+   *
+   * To estimate an average, also pass the numeric `column`. The sample is sized
+   * and drawn using rows with finite values in that column.
+   *
    * @example
    * ```ts
    * // Select 100 random rows from the table
@@ -1931,14 +1937,36 @@ export default class SimpleTable extends Simple {
    * // Select random rows with a specific seed for repeatable results
    * await table.sample("10%", { seed: 123 }).log();
    * ```
-   * @param count - The number of rows to select (e.g., `100`) or a percentage string (e.g., `"10%"`) specifying the sampling size.
+   *
+   * @example
+   * ```ts
+   * // Draw 278 of 1,000 rows to spot-check classification results.
+   * await table.sample({ confidenceLevel: 95, marginOfError: 5 }, { seed: 123 }).log();
+   * ```
+   *
+   * @example
+   * ```ts
+   * // Sample repair costs to estimate the average within $100 at 95% confidence.
+   * await table.sample({ column: "repairCost", confidenceLevel: 95, marginOfError: 100 }).log();
+   * ```
+   * @param count - A row count, a percentage string such as `"10%"`, or settings for estimating a percentage or an average.
+   * @param count.confidenceLevel - The confidence level as a percentage. Use `90`, `95`, or `99`.
+   * @param count.marginOfError - The target margin of error. Use `1` to `100` percentage points for a percentage, or a positive number in the column's units for an average.
+   * @param count.column - The numeric column whose average you want to estimate.
    * @param options - An optional object with configuration options:
    * @param options.seed - A number specifying the seed for repeatable sampling. Using the same seed will always yield the same random rows. Defaults to a random seed.
    * @returns The table, so methods can be chained.
    * @category Selecting or Filtering Data
    */
   sample(
-    count: number | string,
+    count:
+      | number
+      | string
+      | {
+          confidenceLevel: 90 | 95 | 99;
+          marginOfError: number;
+          column?: string;
+        },
     options: {
       seed?: number;
     } = {},
