@@ -95,7 +95,7 @@ test("loadGeoData captures conditions and handles empty, unmatched, and invalid 
   }
 });
 
-test("loadGeoData applies geometry conditions before reprojection", async () => {
+test("loadGeoData filters in source coordinates and reprojects GeoParquet in one table write", async () => {
   const sdb = new SimpleDB();
   const temporaryDirectory = await mkdtemp(join(tmpdir(), "sda-fixture-"));
   const file = join(temporaryDirectory, "fixture.geoparquet");
@@ -103,20 +103,72 @@ test("loadGeoData applies geometry conditions before reprojection", async () => 
     await sdb.customQuery(`
       INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;
       COPY (
-        SELECT ST_Point(x, 2000000)::GEOMETRY('EPSG:3857') AS geom
-        FROM (VALUES (0), (1000000)) AS points(x)
+        SELECT id, CASE WHEN x IS NOT NULL
+          THEN ST_Point(x, 2000000)::GEOMETRY('EPSG:3857')
+          END AS geom
+        FROM (VALUES (1, NULL), (2, 0), (3, 1000000)) AS points(id, x)
       ) TO '${file}' (FORMAT PARQUET)
     `);
-    const table = sdb.newTable().loadGeoData(file, {
-      conditions: "ST_X(geom) > 1000",
+    const table = sdb.newTable("projected_points");
+    const queries = spyOnQueries(table);
+    table.loadGeoData(file, {
+      columns: ["geom", "id"],
+      conditions: "geom IS NULL OR ST_X(geom) > 1000",
       toEPSG4326: true,
     });
-    expect(await table.getRowCount()).toStrictEqual(1);
+    expect(await table.getRowCount()).toStrictEqual(2);
+    expect(await table.getColumns()).toStrictEqual(["geom", "id"]);
     expect(await table.getProjection("geom")).toStrictEqual("GEOMETRY('EPSG:4326')");
-    expect(await table.filter("ST_X(geom) < 180").getRowCount()).toStrictEqual(1);
+    const expected = await sdb.customQuery(
+      `SELECT id, HEX(ST_AsWKB(ST_Transform(geom, 'EPSG:4326'))) AS wkb
+       FROM read_parquet('${file}') WHERE geom IS NULL OR ST_X(geom) > 1000 ORDER BY id`,
+      { returnData: true },
+    );
+    expect(
+      await sdb.customQuery(
+        'SELECT id, HEX(ST_AsWKB(geom)) AS wkb FROM "projected_points" ORDER BY id',
+        { returnData: true },
+      ),
+    ).toStrictEqual(expected);
+    const writes = queries.filter((query) => query.includes("CREATE OR REPLACE TABLE"));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain("ST_Transform");
+
+    const empty = sdb.newTable().loadGeoData(file, { conditions: "FALSE", toEPSG4326: true });
+    expect(await empty.getRowCount()).toBe(0);
+    expect((await empty.getTypes()).geom).toBe("GEOMETRY('EPSG:4326')");
   } finally {
     await sdb.close();
     await nodeRm(temporaryDirectory, { recursive: true });
+  }
+});
+
+test("loadGeoData reprojects a zipped Shapefile in one table write", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/geodata/files/canada-not-4326.shp.zip";
+    const source = sdb.newTable("original_boundaries").loadGeoData(file);
+    const projected = sdb.newTable("projected_boundaries");
+    const queries = spyOnQueries(projected);
+    projected.loadGeoData(file, { toEPSG4326: true });
+    const expected = await sdb.customQuery(
+      `SELECT * REPLACE (HEX(ST_AsWKB(ST_Transform(geom, 'EPSG:4326'))) AS geom)
+       FROM "original_boundaries"`,
+      { returnData: true },
+    );
+    expect(
+      await sdb.customQuery(
+        'SELECT * REPLACE (HEX(ST_AsWKB(geom)) AS geom) FROM "projected_boundaries"',
+        { returnData: true },
+      ),
+    ).toStrictEqual(expected);
+    expect(await projected.getTypes()).toStrictEqual({
+      ...(await source.getTypes()),
+      geom: "GEOMETRY('EPSG:4326')",
+    });
+    expect(queries.filter((query) => query.includes("CREATE OR REPLACE TABLE"))).toHaveLength(1);
+  } finally {
+    await sdb.close();
   }
 });
 
