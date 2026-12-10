@@ -1,13 +1,18 @@
 import { ok as assert } from "node:assert/strict";
 import { test, expect } from "vite-plus/test";
 import { assertRejects } from "../../helpers/assertions.ts";
-import { mkdtemp as nodeMkdtemp, readdir as nodeReaddir, rm as nodeRm } from "node:fs/promises";
+import {
+  mkdir as nodeMkdir,
+  mkdtemp as nodeMkdtemp,
+  readdir as nodeReaddir,
+  rm as nodeRm,
+} from "node:fs/promises";
 import { join as nodeJoin } from "node:path";
 import { tmpdir as nodeTmpdir } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
-import rewind, { type GeoObject } from "../../../src/helpers/rewind.ts";
+import rewind, { isGeoObject, type GeoObject } from "../../../src/helpers/rewind.ts";
 
 const output = "./test/output/";
 
@@ -96,6 +101,62 @@ test("should write a json file with dates properties and keep the original table
   table.selectColumns(["time", "lat", "lon"]);
   expect(await table.getData()).toStrictEqual(originalData);
   await sdb.close();
+});
+
+test("formats dates in the GeoJSON export without rewriting the source table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable('precise "geodata"');
+    await sdb.customQuery(`
+      INSTALL spatial; LOAD spatial;
+      CREATE TABLE "precise ""geodata""" AS
+      SELECT id, observed AS "observed ""at""",
+        ST_Point(2, 1)::GEOMETRY('EPSG:4326') AS geom, day
+      FROM (VALUES
+        (1, TIMESTAMP '1969-12-31 23:59:59.999999', DATE '1969-12-31'),
+        (2, TIMESTAMP '2025-01-01 01:23:10.987654', DATE '2025-01-01'),
+        (3, NULL::TIMESTAMP, NULL::DATE)
+      ) AS data(id, observed, day);
+    `);
+    const queries: string[] = [];
+    const runQuery = table.runQuery;
+    table.runQuery = (query, connection, returnData, options) => {
+      queries.push(query);
+      return runQuery(query, connection, returnData, options);
+    };
+
+    const file = `${output}precise-dates.geojson`;
+    await table.writeGeoData(file, { formatDates: true });
+    expect(queries).toHaveLength(2);
+    expect(queries[0]).toMatch(/^DESCRIBE /);
+    expect(queries[1]).toContain("COPY (SELECT * REPLACE");
+
+    const written: unknown = JSON.parse(readFileSync(file, "utf-8"));
+    assert(isGeoObject(written) && written.type === "FeatureCollection");
+    expect(written.features.map((feature) => feature.properties)).toStrictEqual([
+      { id: 1, 'observed "at"': "1969-12-31T23:59:59.999Z", day: "1969-12-31T00:00:00.000Z" },
+      { id: 2, 'observed "at"': "2025-01-01T01:23:10.987Z", day: "2025-01-01T00:00:00.000Z" },
+      { id: 3, 'observed "at"': null, day: null },
+    ]);
+    const properties = written.features[0].properties;
+    assert(properties !== null && typeof properties === "object");
+    expect(Object.keys(properties)).toStrictEqual(["id", 'observed "at"', "day"]);
+
+    const blocked = `${output}blocked.geojson`;
+    await nodeMkdir(blocked);
+    await expect(table.writeGeoData(blocked, { formatDates: true })).rejects.toThrow();
+    expect((await table.getTypes())['observed "at"']).toBe("TIMESTAMP");
+    expect(
+      await sdb.customQuery(
+        `
+      SELECT epoch_us("observed ""at""") AS micros FROM "precise ""geodata""" ORDER BY id
+    `,
+        { returnData: true },
+      ),
+    ).toStrictEqual([{ micros: -1 }, { micros: 1735694590987654 }, { micros: null }]);
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should write a geojson file", async () => {
