@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **renameColumns**(`names`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2419](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L2419)
+Defined in: [src/class/SimpleTable.ts:2419](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L2419)
 
 Renames one or more columns in the table. Throws if a source column does
 not exist, so a typo fails loudly instead of being silently ignored.

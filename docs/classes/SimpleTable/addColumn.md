@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **addColumn**(`newColumn`, `type`, `definition`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2826](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L2826)
+Defined in: [src/class/SimpleTable.ts:2826](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L2826)
 
 Adds a column by evaluating `definition` for each row and casting the result to `type`.
 
@@ -48,7 +48,7 @@ The name of the new column to be added.
 
 ### type
 
-`"string"` \| `"number"` \| `"bigint"` \| `"boolean"` \| `"date"` \| `"integer"` \| `"float"` \| `"time"` \| `"datetime"` \| `"datetimeTz"` \| `"double"` \| `"varchar"` \| `"timestamp"` \| `"timestamp with time zone"` \| `"json"` \| `"JSON"` \| `` `float[${number}]` `` \| `` `FLOAT[${number}]` `` \| `` `geometry('${string}')` `` \| `` `GEOMETRY('${string}')` ``
+`"string"` \| `"number"` \| `"bigint"` \| `"boolean"` \| `"date"` \| `"json"` \| `"integer"` \| `` `float[${number}]` `` \| `` `FLOAT[${number}]` `` \| `` `geometry('${string}')` `` \| `` `GEOMETRY('${string}')` `` \| `"float"` \| `"time"` \| `"datetime"` \| `"datetimeTz"` \| `"double"` \| `"varchar"` \| `"timestamp"` \| `"timestamp with time zone"` \| `"JSON"`
 
 The data type for the new column. Can be a JavaScript type (e.g., `"number"`, `"string"`) or a SQL type (e.g., `"integer"`, `"varchar"`, `"JSON"`, `"FLOAT[3]"`, `"GEOMETRY('EPSG:4326')"`).
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **distance**(`column1`, `column2`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:9142](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L9142)
+Defined in: [src/class/SimpleTable.ts:9142](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L9142)
 
 Computes the distance between geometries in two specified columns.
 By default, the distance is calculated in the Spatial Reference System (SRS) unit of the input geometries.

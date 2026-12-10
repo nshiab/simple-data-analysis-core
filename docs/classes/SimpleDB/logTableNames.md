@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.31**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **logTableNames**(): `Promise`\<[`SimpleDB`](../SimpleDB.md)\<`Table`\>\>
 
-Defined in: [src/class/SimpleDB.ts:733](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleDB.ts#L733)
+Defined in: [src/class/SimpleDB.ts:733](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleDB.ts#L733)
 
 Logs the names of all tables in the database to the console, sorted alphabetically.
 
