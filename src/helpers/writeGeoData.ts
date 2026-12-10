@@ -3,14 +3,10 @@ import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSy
 import { basename, dirname, join } from "node:path";
 import createDirectory from "./createDirectory.ts";
 import getExtension from "./getExtension.ts";
-import hasGeometryColumn from "./hasGeometryColumn.ts";
 import queryDB from "./queryDB.ts";
 
 import mergeOptions from "./mergeOptions.ts";
 import rewind, { isGeoObject } from "./rewind.ts";
-import flushAllTables from "./flushAllTables.ts";
-import stringifyDates from "./stringifyDates.ts";
-import stringifyDatesInvert from "./stringifyDatesInvert.ts";
 import cleanPath from "./cleanPath.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import writeZip from "./writeZip.ts";
@@ -30,51 +26,36 @@ export default async function writeGeoData(
   const fileExtension = compressedShapefileExtension ? "shp" : getExtension(file);
   assertWriteGeoDataOptions(fileExtension, options);
 
-  if (!(await hasGeometryColumn(table))) {
+  const types = Object.entries(await table.getTypes());
+  if (!types.some(([, type]) => type.toLowerCase().includes("geometry"))) {
     throw new Error("Table contains no geometry columns. Use writeData() instead.");
   }
   createDirectory(file);
   if (fileExtension === "geojson" || fileExtension === "json") {
-    let types;
-    let datesConverted = false;
-    if (options.formatDates === true) {
-      types = await table.getTypes();
-      if (Object.values(types).includes("DATE") || Object.values(types).includes("TIMESTAMP")) {
-        await stringifyDates(table, types);
-        datesConverted = true;
-      }
+    const dateColumns =
+      options.formatDates === true
+        ? types.filter(([, type]) => type === "DATE" || type === "TIMESTAMP").map(([name]) => name)
+        : [];
+    await queryDB(
+      table,
+      writeGeoDataQuery(table.name, file, fileExtension, options, dateColumns),
+      mergeOptions(table, {
+        table: table.name,
+        method: "writeGeoData()",
+        parameters: { file, options },
+      }),
+    );
+
+    if (options.metadata) {
+      const fileData: unknown = JSON.parse(readFileSync(file, "utf-8"));
+      if (!isGeoObject(fileData)) throw new Error("Invalid GeoJSON output from DuckDB.");
+      writeFileSync(file, JSON.stringify({ ...fileData, metadata: options.metadata }));
     }
-
-    try {
-      await queryDB(
-        table,
-        writeGeoDataQuery(table.name, file, fileExtension, options),
-        mergeOptions(table, {
-          table: table.name,
-          method: "writeGeoData()",
-          parameters: { file, options },
-        }),
-      );
-
-      if (options.metadata) {
-        const fileData: unknown = JSON.parse(readFileSync(file, "utf-8"));
-        if (!isGeoObject(fileData)) throw new Error("Invalid GeoJSON output from DuckDB.");
-        writeFileSync(file, JSON.stringify({ ...fileData, metadata: options.metadata }));
-      }
-      if (options.rewind) {
-        const fileData: unknown = JSON.parse(readFileSync(file, "utf-8"));
-        if (!isGeoObject(fileData)) throw new Error("Invalid GeoJSON output from DuckDB.");
-        const fileRewinded = rewind(fileData);
-        writeFileSync(file, JSON.stringify(fileRewinded));
-      }
-    } finally {
-      if (datesConverted && types) {
-        await stringifyDatesInvert(table, types);
-        // stringifyDatesInvert queues sync builder operations restoring the
-        // date columns. writeGeoData is an observer, so it must leave no
-        // queued work behind.
-        await flushAllTables(table.sdb);
-      }
+    if (options.rewind) {
+      const fileData: unknown = JSON.parse(readFileSync(file, "utf-8"));
+      if (!isGeoObject(fileData)) throw new Error("Invalid GeoJSON output from DuckDB.");
+      const fileRewinded = rewind(fileData);
+      writeFileSync(file, JSON.stringify(fileRewinded));
     }
   } else if (fileExtension === "shp") {
     if (compressedShapefileExtension) {
@@ -215,6 +196,7 @@ function writeGeoDataQuery(
   file: string,
   fileExtension: string,
   options: { precision?: number } = {},
+  dateColumns: string[] = [],
 ) {
   if (fileExtension === "geojson" || fileExtension === "json") {
     const layerOptions = [];
@@ -223,9 +205,16 @@ function writeGeoDataQuery(
     }
     layerOptions.push(`RFC7946=YES`);
 
-    return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true; COPY ${quoteIdentifier(
-      table,
-    )} to '${cleanPath(file)}' WITH (FORMAT GDAL, DRIVER 'GeoJSON'${
+    let source = quoteIdentifier(table);
+    if (dateColumns.length > 0) {
+      const formattedDates = dateColumns.map((column) => {
+        const name = quoteIdentifier(column);
+        return `REPLACE(STRFTIME(${name}, '%xT%T.%g%z'), '+00', 'Z') AS ${name}`;
+      });
+      source = `(SELECT * REPLACE (${formattedDates.join(", ")}) FROM ${source})`;
+    }
+
+    return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true; COPY ${source} to '${cleanPath(file)}' WITH (FORMAT GDAL, DRIVER 'GeoJSON'${
       layerOptions.length > 0
         ? `, LAYER_CREATION_OPTIONS ('WRITE_NAME=NO', ${layerOptions
             .map((d) => `'${d}'`)
