@@ -164,6 +164,72 @@ test("addSummaryRows() preserves detail DECIMAL scale when rounding summary rows
   await sdb.close();
 });
 
+test("addSummaryRows() scans the input once for detail and once for all statistics", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("_SDA_SUMMARY_AGGREGATES");
+    await sdb.customQuery(`CREATE TABLE "_SDA_SUMMARY_AGGREGATES" AS
+      SELECT region AS summary_value_0, amount::DECIMAL(6,4) AS "net ""sales""",
+        {'note': region} AS details
+      FROM (VALUES ('North', 1.2345), ('South', 99.9950), ('West', NULL)) AS t(region, amount)`);
+
+    let inputScans: string[] = [];
+    const original = table.runQuery;
+    table.runQuery = async (query, connection, returnData, options) => {
+      if (query.startsWith("CREATE OR REPLACE TABLE")) {
+        const explanation = await connection.run(`EXPLAIN (FORMAT JSON) ${query}`, options.values);
+        try {
+          const [plan] = await explanation.getRowObjectsJS();
+          if (typeof plan?.explain_value !== "string") throw new Error("Missing SQL plan");
+          inputScans =
+            plan.explain_value.match(/"Table":\s*"[^"]*\._SDA_SUMMARY_AGGREGATES"/gi) ?? [];
+        } finally {
+          explanation.closeSync();
+        }
+      }
+      return original(query, connection, returnData, options);
+    };
+
+    table.addSummaryRows('net "sales"', "summary_value_0", {
+      stats: [
+        { stat: "min", label: "Owner's figure" },
+        { stat: "sum", label: "Owner's figure" },
+        "countNull",
+      ],
+      decimals: 2,
+      position: "top",
+    });
+
+    expect(await table.getData()).toStrictEqual([
+      { summary_value_0: "Owner's figure", 'net "sales"': "1.2300", details: null },
+      { summary_value_0: "Owner's figure", 'net "sales"': "101.2300", details: null },
+      { summary_value_0: "countNull", 'net "sales"': "1.0000", details: null },
+      { summary_value_0: "North", 'net "sales"': "1.2345", details: { note: "North" } },
+      { summary_value_0: "South", 'net "sales"': "99.9950", details: { note: "South" } },
+      { summary_value_0: "West", 'net "sales"': null, details: { note: "West" } },
+    ]);
+    expect(inputScans).toHaveLength(2);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("addSummaryRows() emits null and zero statistics over an empty table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("emptySales");
+    await sdb.customQuery('CREATE TABLE "emptySales" (region VARCHAR, amount INTEGER)');
+    table.addSummaryRows("amount", "region", { stats: ["sum", "countNull", "countDistinct"] });
+    expect(await table.getData()).toStrictEqual([
+      { region: "sum", amount: null },
+      { region: "countNull", amount: 0 },
+      { region: "countDistinct", amount: 0 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("addSummaryRows() binds custom labels", async () => {
   const sdb = new SimpleDB({ logSQL: true });
   const table = sdb.newTable("boundLabels");

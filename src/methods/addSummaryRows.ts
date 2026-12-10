@@ -165,6 +165,12 @@ function addSummaryRowsSelect(
   const projectedColumns = tableColumns.map(quoteIdentifier).join(", ");
   const dataKind = position === "top" ? 1 : 0;
   const statKind = position === "top" ? 0 : 1;
+  const aggregateRelation = quoteIdentifier(
+    input.toLowerCase() === '"_sda_summary_aggregates"'
+      ? "_sda_summary_aggregates_"
+      : "_sda_summary_aggregates",
+  );
+  const aggregates: string[] = [];
   const branches = [
     `SELECT ${projectedColumns}, ${dataKind} AS ${quoteIdentifier(
       kindColumn,
@@ -192,15 +198,23 @@ function addSummaryRowsSelect(
             )} with type ${schema[column]}.`,
           );
         }
-        return `${expression} AS ${quoteIdentifier(column)}`;
+        const aggregateColumn = quoteIdentifier(`summary_value_${aggregates.length}`);
+        aggregates.push(`${expression} AS ${aggregateColumn}`);
+        return `${aggregateRelation}.${aggregateColumn} AS ${quoteIdentifier(column)}`;
       });
       return `SELECT ${projections.join(", ")}, ${statKind} AS ${quoteIdentifier(
         kindColumn,
-      )}, ${index} AS ${quoteIdentifier(orderColumn)} FROM ${input}`;
+      )}, ${index} AS ${quoteIdentifier(orderColumn)} FROM ${aggregateRelation}`;
     }),
   ];
 
-  return `SELECT ${projectedColumns}
+  // Share one aggregate scan across summary branches while letting UNION ALL
+  // resolve each result type together with the detail rows.
+  const materialization = statRows.length > 1 ? "MATERIALIZED" : "NOT MATERIALIZED";
+  return `WITH ${aggregateRelation} AS ${materialization} (
+  SELECT ${aggregates.join(", ")} FROM ${input}
+)
+SELECT ${projectedColumns}
 FROM (${branches.join("\nUNION ALL\n")}) AS ${quoteIdentifier("stats")}
 ORDER BY ${quoteIdentifier(kindColumn)}, ${quoteIdentifier(orderColumn)}`;
 }
