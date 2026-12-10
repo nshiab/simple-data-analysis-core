@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.31**](../../index.md)
+[**Simple Data Analysis Core v2.1.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **distances**(`sourceColumn`, `targetColumn`, `startNodes`, `options?`): [`SimpleTable`](../SimpleTable.md)
 
-Defined in: [src/class/SimpleTable.ts:3922](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L3922)
+Defined in: [src/class/SimpleTable.ts:3922](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.32/src/class/SimpleTable.ts#L3922)
 
 Finds the shortest routes from each starting node to every reachable
 node. Without options, shortest means the fewest connections. Use `weight`

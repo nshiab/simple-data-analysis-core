@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.31**](../../index.md)
+[**Simple Data Analysis Core v2.1.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **firstChars**(`column`, `count`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5508](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L5508)
+Defined in: [src/class/SimpleTable.ts:5508](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.32/src/class/SimpleTable.ts#L5508)
 
 Extracts a specific number of characters from the beginning (left side) of string values in the specified column.
 

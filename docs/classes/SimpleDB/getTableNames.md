@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.31**](../../index.md)
+[**Simple Data Analysis Core v2.1.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getTableNames**(): `Promise`\<`string`[]\>
 
-Defined in: [src/class/SimpleDB.ts:716](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleDB.ts#L716)
+Defined in: [src/class/SimpleDB.ts:716](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.32/src/class/SimpleDB.ts#L716)
 
 Returns an array of all table names in the database, sorted alphabetically.
 

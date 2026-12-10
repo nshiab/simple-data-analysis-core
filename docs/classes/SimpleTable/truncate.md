@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.31**](../../index.md)
+[**Simple Data Analysis Core v2.1.32**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **truncate**(`column`, `length`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5368](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.31/src/class/SimpleTable.ts#L5368)
+Defined in: [src/class/SimpleTable.ts:5368](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.32/src/class/SimpleTable.ts#L5368)
 
 Truncates string values in a specified column to a maximum number of characters.
 

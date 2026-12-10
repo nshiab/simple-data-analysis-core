@@ -1,8 +1,8 @@
-[**Simple Data Analysis Core v2.1.31**](index.md)
+[**Simple Data Analysis Core v2.1.32**](index.md)
 
 ***
 
-# Simple Data Analysis Core v2.1.31
+# Simple Data Analysis Core v2.1.32
 
 Combined API reference for `@nshiab/simple-data-analysis-core` and its `/helpers` entry point.
 
