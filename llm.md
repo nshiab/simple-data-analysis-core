@@ -75,7 +75,6 @@ These benchmarks compare SDA-core with raw DuckDB and popular Python and R
 libraries, measuring duration and peak memory.
 
 They were run on a MacBook Pro with an Apple M4 Max and 64 GB of memory.
-The December 10, 2026 run used Core commit [e0952a4](https://github.com/nshiab/simple-data-analysis-core/commit/e0952a48b74c9ff8416e054a35bca83fe7772bdc).
 JavaScript implementations run on Node.js. Run `npm run benchmark` to regenerate
 all benchmark tables sequentially on macOS with Node.js, Python, and R installed and the input files
 available locally. The AHCCD file may also be placed in `test/data/files/`.
