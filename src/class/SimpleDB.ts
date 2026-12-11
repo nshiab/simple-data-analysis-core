@@ -510,6 +510,9 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
     // across machines. DuckDB otherwise inherits the process timezone.
     await this.customQuery("SET TimeZone = 'UTC';");
 
+    // Parquet writers can omit NaN counts even when floating-point values include NaN.
+    await this.customQuery("SET GLOBAL parquet_can_have_nan = true;");
+
     // By default, DuckDB does not compress in-memory databases, so we enable it here.
     if (this.file === ":memory:") {
       await this.customQuery(
