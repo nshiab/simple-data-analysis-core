@@ -585,9 +585,10 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Load up to 100 matching employees, keeping only their names
+   * // Cast salary and load up to 100 matching employee names
    * await table
    *   .loadData("./employees.parquet", {
+   *     columnTypes: { salary: "DOUBLE" },
    *     conditions: "salary > 100000",
    *     columns: ["name"],
    *     limit: 100,
@@ -602,7 +603,7 @@ export default class SimpleTable extends Simple {
    * @param options.limit - A number indicating the maximum number of matching rows to load, after applying `conditions` if provided. Defaults to all matching rows.
    * @param options.includeFilename - Set to `true` to expose the source path in a `filename` column for CSV, DSV, JSON, and Parquet files. If `columns` is nonempty, include `"filename"` in that list to keep it. Defaults to `false`.
    * @param options.unifyColumns - A boolean indicating whether to unify columns across multiple files when their structures differ. Missing columns will be filled with `NULL` values. Defaults to `false`.
-   * @param options.columnTypes - An object mapping column names to their expected data types. By default, types are inferred. Geometry types are not supported; use loadGeoData() instead.
+   * @param options.columnTypes - Maps column names to their expected data types. Excel ignores this option. Use `loadGeoData()` for geometry types.
    * @param options.columns - An array of column names to load. A nonempty array keeps only the listed columns, which can reduce memory usage and improve load times. Combining a nonempty list with Excel files throws an error. If an invalid column name is provided, DuckDB will throw its native error. An empty array behaves the same as omitting the option (loads all columns).
    * @param options.header - A boolean indicating whether the file has a header row. Applicable to CSV files. Defaults to `true`.
    * @param options.allText - A boolean indicating whether all columns should be treated as text. Applicable to CSV files. Defaults to `false`.

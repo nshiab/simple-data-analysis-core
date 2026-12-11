@@ -3,6 +3,10 @@ import parseValue from "../helpers/parseValue.ts";
 import queueOp from "../helpers/queueOp.ts";
 import getExtension from "../helpers/getExtension.ts";
 import stringToArray from "../helpers/stringToArray.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
+import scanSQL from "../helpers/scanSQL.ts";
+import queryDB from "../helpers/queryDB.ts";
+import mergeOptions from "../helpers/mergeOptions.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 
 export default function loadData(
@@ -38,15 +42,17 @@ export default function loadData(
   options = structuredClone(options);
   // Building the SELECT doesn't need the database, so invalid arguments
   // (like the columns option with an Excel file) throw at call time.
-  const select = loadDataSelect(stringToArray(files), options);
+  const sources = stringToArray(files);
+  const select = loadDataSelect(sources, options);
 
   queueOp(simpleTable, {
     kind: "source",
     method: "loadData()",
     parameters: { files, options },
     rawSQL: options.conditions === undefined ? undefined : [options.conditions],
-    schema: knownSourceSchema(stringToArray(files), options),
-    buildSelect: () => select,
+    schema: knownSourceSchema(sources, options),
+    buildSelect: () =>
+      typeof select === "string" ? select : buildParquetSelect(simpleTable, files, options, select),
   });
 }
 
@@ -104,10 +110,16 @@ function knownSourceSchema(
 }
 
 export function loadDataQuery(table: string, files: string[], options: LoadDataOptions = {}) {
-  return `CREATE OR REPLACE TABLE ${quoteIdentifier(table)} AS ${loadDataSelect(files, options)};`;
+  const select = loadDataSelect(files, options);
+  if (typeof select !== "string") {
+    throw new Error("Parquet column types require the queued loadData() method.");
+  }
+  return `CREATE OR REPLACE TABLE ${quoteIdentifier(table)} AS ${select};`;
 }
 
-function loadDataSelect(files: string[], options: LoadDataOptions = {}) {
+type ParquetSelect = { scan: string; overrides: [string, string][]; limit: string };
+
+function loadDataSelect(files: string[], options: LoadDataOptions): string | ParquetSelect {
   if (Object.values(options.columnTypes ?? {}).some((type) => /^\s*geometry\b/i.test(type))) {
     throw new Error(
       "Geometry column types are not supported by loadData(). Use loadGeoData() instead.",
@@ -194,7 +206,10 @@ function loadDataSelect(files: string[], options: LoadDataOptions = {}) {
     const columns = columnTypes === null ? "" : `, columns={${columnTypes}}`;
     return `SELECT ${selectColumns} FROM read_json_auto(${filesAsString}${generalOptions}${columns}${jsonFormat}${records})${conditions}${limit}`;
   } else if (options.fileType === "parquet" || fileExtension === "parquet") {
-    return `SELECT ${selectColumns} FROM read_parquet(${filesAsString}${includeFilename}${unifyColumns})${conditions}${limit}`;
+    const scan = `read_parquet(${filesAsString}${includeFilename}${unifyColumns})`;
+    const overrides = Object.entries(options.columnTypes ?? {});
+    if (overrides.length > 0) return { scan, overrides, limit };
+    return `SELECT ${selectColumns} FROM ${scan}${conditions}${limit}`;
   } else if (options.fileType === "excel" || fileExtension === "xlsx") {
     if (files.length > 1) {
       throw new Error(
@@ -217,6 +232,78 @@ function loadDataSelect(files: string[], options: LoadDataOptions = {}) {
   } else {
     throw unsupportedFileTypeError(files[0], options.fileType, fileExtension);
   }
+}
+
+async function buildParquetSelect(
+  table: SimpleTable,
+  files: string | string[],
+  options: LoadDataOptions,
+  { scan, overrides, limit }: ParquetSelect,
+): Promise<string> {
+  // Bind the same file set so the override aliases keep the source spelling and
+  // order, including columns DuckDB adds while unifying different file schemas.
+  const description = await queryDB(
+    table,
+    `DESCRIBE SELECT * FROM ${scan}`,
+    mergeOptions(table, {
+      table: table.name,
+      method: "loadData()",
+      parameters: { files, options },
+      returnData: true,
+      noClean: true,
+    }),
+  );
+  const visible = (description ?? []).map((row) => row.column_name as string);
+  const canonical = new Map(visible.map((name) => [foldIdentifier(name), name]));
+
+  // DuckDB exposes implicit virtual columns by name on the scan but leaves
+  // them out of SELECT *. Carry them through the subquery when referenced.
+  const implicit = new Set(
+    ["filename", "file_row_number", "file_row_group_number"].filter((name) => !canonical.has(name)),
+  );
+  const references = new Set((options.columns ?? []).map(foldIdentifier));
+  const tokens = scanSQL(options.conditions ?? "").filter((token) => token.kind !== "trivia");
+  let expandsColumns = false;
+  for (const [index, token] of tokens.entries()) {
+    if (token.kind === "sql") {
+      const key = foldIdentifier(token.text);
+      references.add(key);
+      if (key === "columns" && tokens[index + 1]?.text === "(") expandsColumns = true;
+    } else if (token.text.startsWith('"')) {
+      references.add(foldIdentifier(token.text.slice(1, -1).replaceAll('""', '"')));
+    }
+  }
+  const virtual = new Map(
+    [...implicit]
+      .filter((name) => references.has(name))
+      .map((name) => [name, quoteIdentifier(name)]),
+  );
+  const replacements: string[] = [];
+  for (const [column, type] of overrides) {
+    const key = foldIdentifier(column);
+    const isVirtual = implicit.has(key);
+    const name = quoteIdentifier(isVirtual ? key : (canonical.get(key) ?? column));
+    // A typed null supplies the target type while keeping the type name a SQL literal.
+    const target = parseValue(JSON.stringify(type));
+    const cast = `cast_to_type(${name}, from_json('null'::JSON, ${target})) AS ${name}`;
+    if (isVirtual) virtual.set(key, cast);
+    else replacements.push(cast);
+  }
+
+  const star = replacements.length > 0 ? `* REPLACE (${replacements.join(", ")})` : "*";
+  const typed = [star, ...virtual.values()].join(", ");
+  const projection = options.columns?.length ? options.columns : visible;
+  let conditions = options.conditions;
+  if (conditions && virtual.size > 0 && expandsColumns) {
+    // Expand COLUMNS() against the visible schema. Explicit virtual-column
+    // references can still resolve through the enclosing Parquet relation.
+    const visibleColumns = visible
+      .map((name) => `read_parquet.${quoteIdentifier(name)}`)
+      .join(", ");
+    conditions = `EXISTS (SELECT 1 FROM (SELECT ${visibleColumns}) AS read_parquet WHERE ${conditions}\n)`;
+  }
+  const where = conditions ? ` WHERE ${conditions}` : "";
+  return `SELECT ${projection.map(quoteIdentifier).join(", ")} FROM (SELECT ${typed} FROM ${scan}) AS read_parquet${where}${limit}`;
 }
 
 function unsupportedFileTypeError(
