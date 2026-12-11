@@ -143,18 +143,151 @@ test("should skip validation with strict: false when rows have more parts than e
   await sdb.close();
 });
 
-test("should throw when a new column name already exists, instead of silently renaming it", async () => {
+test("should finish earlier operations and fuse steps after a non-strict split", async () => {
   const sdb = new SimpleDB();
-  const table = sdb.newTable();
-  table.loadArray([{ name: "Shiab, Nael", lastName: "already here" }]);
+  try {
+    const table = sdb.newTable("fusedSplitSpread");
+    await table
+      .loadArray([
+        { id: 0, value: "excluded'n'before" },
+        { id: 1, value: "rock'n'roll'n'extra" },
+        { id: 2, value: "" },
+        { id: 3, value: null },
+        { id: 4, value: "'n'leading" },
+        { id: 5, value: "trailing'n'" },
+        { id: 6, value: "excluded'n'after" },
+      ])
+      .run();
 
-  await assertRejects(
-    () => table.splitSpread("name", ",", ["lastName", "firstName"]).run(),
-    Error,
-    'the column "lastName" already exists',
-  );
+    const rewrites: { query: string; values: unknown }[] = [];
+    const runQuery = table.runQuery;
+    table.runQuery = (query, connection, returnData, options) => {
+      if (query.includes('CREATE OR REPLACE TABLE "fusedSplitSpread"')) {
+        rewrites.push({ query, values: options.values });
+      }
+      return runQuery(query, connection, returnData, options);
+    };
 
-  await sdb.close();
+    const newColumns = ["first", "second"];
+    const options = { strict: false };
+    const result = table
+      .filter("id > 0")
+      .splitSpread("value", "'n'", newColumns, options)
+      .filter("second IS DISTINCT FROM 'after'")
+      .selectColumns(["id", "first", "second"]);
+    newColumns[0] = "changed";
+    options.strict = true;
+
+    expect(await result.getData()).toStrictEqual([
+      { id: 1, first: "rock", second: "roll" },
+      { id: 2, first: "", second: "" },
+      { id: 3, first: null, second: null },
+      { id: 4, first: "", second: "leading" },
+      { id: 5, first: "trailing", second: "" },
+    ]);
+    expect(rewrites).toHaveLength(2);
+    expect(rewrites[0].query).toContain("id > 0");
+    expect(rewrites[1].query).toContain('SPLIT_PART("value", ?, 1)');
+    expect(rewrites[1].query).toContain("second IS DISTINCT FROM 'after'");
+    expect(rewrites[1].values).toStrictEqual(["'n'", "'n'"]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("should preserve DuckDB column renaming through a fused non-strict split", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable();
+    const data = await table
+      .loadArray([{ value: "left,right", original: "kept" }])
+      .splitSpread("value", ",", ["ORIGINAL", "ORIGINAL"], { strict: false })
+      .selectColumns(["original", "ORIGINAL_1", "ORIGINAL_2"])
+      .getData();
+
+    expect(data).toStrictEqual([{ original: "kept", ORIGINAL_1: "left", ORIGINAL_2: "right" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each([undefined, true, false])(
+  "should throw when a new column name already exists (strict: %s)",
+  async (strict) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable();
+      table.loadArray([{ name: "Shiab, Nael", lastName: "already here" }]);
+
+      await assertRejects(
+        () =>
+          table
+            .splitSpread(
+              "name",
+              ",",
+              ["lastName", "firstName"],
+              strict === undefined ? undefined : { strict },
+            )
+            .run(),
+        Error,
+        'the column "lastName" already exists',
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test("should report an earlier conversion error even if a later filter excludes the row", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = await sdb
+      .newTable()
+      .loadArray([
+        { id: 1, amount: "12", text: "a,b" },
+        { id: 2, amount: "bad", text: "c,d" },
+      ])
+      .run();
+    await assertRejects(
+      () =>
+        table
+          .convert({ amount: "integer" })
+          .splitSpread("text", ",", ["left", "right"], { strict: false })
+          .filter("id = 1")
+          .run(),
+      Error,
+      "Could not convert string 'bad'",
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("should check split column names after DuckDB renames columns from an earlier step", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [{ id: 1, text: "a,b" }];
+    const collision = await sdb.newTable().loadArray(rows).run();
+    await assertRejects(
+      () =>
+        collision
+          .addColumn("ID", "integer", "id + 1")
+          .splitSpread("text", ",", ["ID_1", "right"], { strict: false })
+          .run(),
+      Error,
+      'the column "ID_1" already exists',
+    );
+
+    const distinct = await sdb.newTable().loadArray(rows).run();
+    expect(
+      await distinct
+        .addColumn("ID", "integer", "id + 1")
+        .splitSpread("text", ",", ["ID", "right"], { strict: false })
+        .getData(),
+    ).toStrictEqual([{ id: 1, text: "a,b", ID_1: 2, ID_2: "a", right: "b" }]);
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("should bind a spread separator containing an apostrophe", async () => {

@@ -5449,7 +5449,7 @@ export default class SimpleTable extends Simple {
    * Splits strings in a specified column by a separator and spreads the resulting parts into multiple new columns.
    *
    * Each part of the split string will be stored in a separate column. The number of columns created is determined by the length of the `newColumns` array.
-   * If a row has fewer parts than the number of new columns, a warning will be logged and the extra columns will contain empty strings (unless `strict` is set to `false`).
+   * If a row has fewer parts than the number of new columns, the extra columns contain empty strings. Strict mode also logs a warning.
    * If a row has more parts than the number of new columns, an error will be thrown unless `strict` is set to `false`.
    *
    * @example
@@ -5468,14 +5468,14 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Skip validation for performance
+   * // Skip part-count validation for performance
    * await table.splitSpread("data", "|", ["col1", "col2"], { strict: false }).log();
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
    * @param newColumns - An array of column names for the extracted parts.
    * @param options - Optional configuration.
-   * @param options.strict - If `false`, skips all validation checks (both max and min parts). Defaults to `true`.
+   * @param options.strict - If `false`, skips warnings and errors about the number of parts. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
