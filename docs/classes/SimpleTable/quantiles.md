@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.32**](../../index.md)
+[**Simple Data Analysis Core v2.1.33**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **quantiles**(`column`, `count`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:6237](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.32/src/class/SimpleTable.ts#L6237)
+Defined in: src/class/SimpleTable.ts:6238
 
 Assigns quantiles to rows in a new column based on specified column values.
 

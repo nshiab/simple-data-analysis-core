@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.32**](../index.md)
+[**Simple Data Analysis Core v2.1.33**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **prettyDuration**(`start`, `options?`): `string`
 
-Defined in: [src/helpers/prettyDuration.ts:55](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.32/src/helpers/prettyDuration.ts#L55)
+Defined in: src/helpers/prettyDuration.ts:55
 
 Formats a duration into a human-readable string, breaking it down into years, months, days, hours, minutes, seconds, and milliseconds. This function is useful for displaying elapsed time in a user-friendly format, such as for performance logging, task completion times, or general time tracking.
 
