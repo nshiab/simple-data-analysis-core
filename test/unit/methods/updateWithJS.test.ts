@@ -1,5 +1,5 @@
 import parseJson from "../../helpers/parseJson.ts";
-import { test, expect } from "vite-plus/test";
+import { test, expect, vi } from "vite-plus/test";
 import { assertRejects, assertThrows } from "../../helpers/assertions.ts";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -259,6 +259,63 @@ test("should call the modifier once per batch", async () => {
   expect(await table.getRowCount()).toStrictEqual(10);
   expect(batchSizes).toStrictEqual([4, 4, 2]);
   await sdb.close();
+});
+
+test("batched updates bound the rows ordered for each dense page", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("dense");
+    await sdb.customQuery("CREATE TABLE dense AS SELECT i::INTEGER AS id FROM range(12) t(i)");
+    const run = vi.spyOn(sdb.connection, "run");
+    await table.updateWithJS((rows) => rows, { batchSize: 4 }).run();
+    const pages = run.mock.calls
+      .map(([query]) => query)
+      .filter((query) => query.includes("rowid AS __sda_rowid"));
+    expect(pages[0]).toContain("rowid <= 3");
+    expect(pages[1]).toContain("rowid > 3 AND rowid <= 7");
+    expect(pages[2]).toContain("rowid > 7 AND rowid <= 11");
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("batched updates fill empty and short ranges before filtering or expanding rows", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("gaps");
+    await sdb.customQuery(`CREATE TABLE gaps AS
+      SELECT i::INTEGER AS id, TIMESTAMP '2025-01-01 00:00:00.123456' AS instant
+      FROM range(40) t(i);
+      DELETE FROM gaps WHERE id NOT IN (5, 6, 7, 8, 15, 16, 30, 31)`);
+    const batches: number[][] = [];
+    await table
+      .updateWithJS(
+        async (rows) => {
+          batches.push(rows.map((row) => Number(row.id)));
+          const count = await sdb.customQuery("SELECT count(*) AS n FROM gaps", {
+            returnData: true,
+          });
+          expect(count).toStrictEqual([{ n: 8 }]);
+          if (batches.length === 1) return [];
+          return rows.flatMap((row) => (row.id === 15 ? [row, row] : [row]));
+        },
+        { batchSize: 3 },
+      )
+      .run();
+
+    expect(batches).toStrictEqual([
+      [5, 6, 7],
+      [8, 15, 16],
+      [30, 31],
+    ]);
+    expect(
+      await sdb.customQuery("SELECT id, instant::VARCHAR AS stamp FROM gaps", { returnData: true }),
+    ).toStrictEqual(
+      [8, 15, 15, 16, 30, 31].map((id) => ({ id, stamp: "2025-01-01 00:00:00.123456" })),
+    );
+  } finally {
+    await sdb.close();
+  }
 });
 
 test("batched updates preserve sparse cursors, partial batches, and consumed input", async () => {
