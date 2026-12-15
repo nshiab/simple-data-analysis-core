@@ -62,14 +62,25 @@ test("should preserve every repeated-value match across scorers, thresholds and 
               similarityColumn ? `, ${scoreExpression} AS ${q(similarityColumn)}` : ""
             }
             FROM ${q(left.name)} l LEFT JOIN ${q(right.name)} r ON ${condition}`);
-          expect(
-            (
-              await sdb.connection!.runAndReadAll(`
-            (FROM joined EXCEPT ALL FROM expected)
-            UNION ALL (FROM expected EXCEPT ALL FROM joined)`)
-            ).getRowObjectsJS(),
-            `${method}, ${threshold}, prefix ${prefix}`,
-          ).toStrictEqual([]);
+          await left
+            .fuzzyJoin(right, leftColumn, rightColumn, threshold, {
+              method,
+              backend: "portable",
+              similarityColumn,
+              prefilterPrefixLength: prefix,
+              outputTable: "portable",
+            })
+            .run();
+          for (const tableName of ["joined", "portable"]) {
+            expect(
+              (
+                await sdb.connection!.runAndReadAll(`
+            (FROM ${tableName} EXCEPT ALL FROM expected)
+            UNION ALL (FROM expected EXCEPT ALL FROM ${tableName})`)
+              ).getRowObjectsJS(),
+              `${method}, ${threshold}, prefix ${prefix}`,
+            ).toStrictEqual([]);
+          }
           expect(await output.getColumns()).toStrictEqual([
             "id",
             leftColumn,
@@ -77,11 +88,11 @@ test("should preserve every repeated-value match across scorers, thresholds and 
             rightColumn,
             ...(similarityColumn ? [similarityColumn] : []),
           ]);
-          await sdb.removeTables("joined");
+          await sdb.removeTables(["joined", "portable"]);
         }
       }
     }
-    expect(queries.filter((query) => query.includes("AS MATERIALIZED")).length).toStrictEqual(24);
+    expect(queries.filter((query) => query.includes("AS MATERIALIZED")).length).toStrictEqual(48);
     expect(await left.getData()).toStrictEqual(leftRows);
     expect(await right.getData()).toStrictEqual(rightRows);
   } finally {
@@ -603,4 +614,46 @@ test("should throw an error when leftColumn and rightColumn have the same name",
 
   await sdb.run();
   await sdb.close();
+});
+
+test("portable matching works offline and rounds only join scores before thresholding", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "SET extension_directory = 'test/output/no-extensions'; SET enable_external_access = false;",
+    );
+    const names = sdb.newTable().loadArray([{ name: "abc" }, { name: "abd" }]);
+    const right = sdb.newTable().loadArray([{ candidate: "abd" }]);
+    const backend = "portable";
+    expect(
+      await names
+        .fuzzyJoin(right, "name", "candidate", 66.67, {
+          backend,
+          similarityColumn: "score",
+          outputTable: true,
+        })
+        .getData(),
+    ).toStrictEqual([
+      { name: "abc", candidate: "abd", score: 66.67 },
+      { name: "abd", candidate: "abd", score: 100 },
+    ]);
+    const withMark = sdb.newTable().loadArray([{ name: "\uFEFFabd" }]);
+    const [match] = await withMark
+      .fuzzyJoin(right, "name", "candidate", 0, { backend, similarityColumn: "score" })
+      .getData();
+    expect(match.score).toBe(85.71);
+    expect(await names.fuzzyClean("name", "clean", 66.67, { backend }).getData()).toStrictEqual([
+      { name: "abc", clean: "abc" },
+      { name: "abd", clean: "abd" },
+    ]);
+    expect(
+      (
+        await sdb.connection!.runAndReadAll(
+          "SELECT * FROM duckdb_functions() WHERE function_name = 'rapidfuzz_ratio'",
+        )
+      ).getRows(),
+    ).toStrictEqual([]);
+  } finally {
+    await sdb.close();
+  }
 });

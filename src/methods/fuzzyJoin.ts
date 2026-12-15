@@ -6,7 +6,7 @@ import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
 import assertSameDatabase from "../helpers/assertSameDatabase.ts";
 import buildFuzzyMatchSql, { type FuzzyMethod } from "../helpers/buildFuzzyMatchSql.ts";
-import ensureRapidFuzz from "../helpers/ensureRapidFuzz.ts";
+import ensureFuzzyScorer from "../helpers/ensureFuzzyScorer.ts";
 
 export default function fuzzyJoin(
   leftTable: SimpleTable,
@@ -15,6 +15,7 @@ export default function fuzzyJoin(
   rightColumn: string,
   threshold: number,
   options: {
+    backend?: "native" | "portable";
     method?: "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
     similarityColumn?: string;
     outputTable?: string | boolean;
@@ -70,6 +71,7 @@ async function executeFuzzyJoin(
   rightColumn: string,
   threshold: number,
   options: {
+    backend?: "native" | "portable";
     method?: "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
     similarityColumn?: string;
     prefilterPrefixLength?: number;
@@ -128,7 +130,7 @@ async function executeFuzzyJoin(
     .map((d) => `${quoteIdentifier(rightTable.name)}.${quoteIdentifier(d)}`)
     .join(", ");
 
-  await ensureRapidFuzz(leftTable, queryOptions);
+  await ensureFuzzyScorer(leftTable, method, options.backend, queryOptions);
   const sql = fuzzyJoinQuery(
     leftTable.name,
     leftColumn,
@@ -139,6 +141,7 @@ async function executeFuzzyJoin(
     outputTable.name,
     similarityColumn,
     rightSelect,
+    options.backend,
     options.prefilterPrefixLength,
     deduplicate,
   );
@@ -191,6 +194,7 @@ function fuzzyJoinQuery(
   outputTable: string,
   similarityColumn: string | undefined,
   rightSelect: string,
+  backend?: "native" | "portable",
   prefilterPrefixLength?: number,
   deduplicate = false,
 ) {
@@ -201,7 +205,7 @@ function fuzzyJoinQuery(
     rightExpression,
     method,
     threshold,
-    { decimals: 2, prefilterPrefixLength },
+    { backend, decimals: 2, prefilterPrefixLength },
   );
 
   let cte = "";
@@ -214,6 +218,7 @@ function fuzzyJoinQuery(
       `__sda_fuzzy_matches_${crypto.randomUUID().replaceAll("-", "")}`,
     );
     const match = buildFuzzyMatchSql("l.value", "r.value", method, threshold, {
+      backend,
       decimals: 2,
       prefilterPrefixLength,
     });

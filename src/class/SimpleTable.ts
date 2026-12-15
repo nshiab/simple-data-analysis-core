@@ -5082,9 +5082,13 @@ export default class SimpleTable extends Simple {
 
   /**
    * Performs a fuzzy left join between this table (considered the left table) and another table
-   * (the right table) based on string similarity between two text columns. The
-   * [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/) DuckDB extension is
-   * installed and loaded automatically. It scores non-ASCII text by character.
+   * (the right table) based on string similarity between two text columns.
+   * Scores are rounded to two decimal places before applying the threshold.
+   *
+   * By default, DuckDB installs and loads the [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/)
+   * extension. If setup fails, the operation reports the error. Use `backend: "portable"`
+   * to score in JavaScript without downloading the extension. Both backends compare
+   * Unicode code points. Prefer native scoring for large joins.
    *
    * Results are ordered by the left column, then by descending similarity when a score column is requested. By default, the right column supplies the second sort key.
    *
@@ -5116,6 +5120,7 @@ export default class SimpleTable extends Simple {
    * ```ts
    * // Fuzzy join with a custom similarity column name and a threshold of 80
    * await tableA.fuzzyJoin(tableB, "name", "standardName", 80, {
+   *   backend: "portable",
    *   similarityColumn: "matchScore",
    * }).log();
    * ```
@@ -5124,7 +5129,8 @@ export default class SimpleTable extends Simple {
    * @param rightColumn - The name of the column in the right table containing the text to compare.
    * @param threshold - The minimum similarity score (0–100) required for two rows to be joined. For `method: "ratio"`, a length-based pre-filter is automatically applied based on the threshold to improve performance without losing accuracy.
    * @param options - An optional object with configuration options:
-   * @param options.method - The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
+   * @param options.backend - Use the native extension (`"native"`, default) or JavaScript (`"portable"`).
+   * @param options.method - The RapidFuzz similarity algorithm to use. Defaults to `"ratio"`.
    *   - `"ratio"`: Overall similarity.
    *   - `"partial_ratio"`: Best partial/substring similarity.
    *   - `"token_sort_ratio"`: Similarity after sorting tokens (words), useful for reordered words.
@@ -5141,6 +5147,7 @@ export default class SimpleTable extends Simple {
     rightColumn: string,
     threshold: number,
     options: {
+      backend?: "native" | "portable";
       method?: "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
       similarityColumn?: string;
       outputTable?: string | boolean;
@@ -5162,9 +5169,10 @@ export default class SimpleTable extends Simple {
    * `"New Yorke"` is similar to `"New Yorkk"`, all three land in the same cluster even if `"New York"` and `"New Yorkk"`
    * would not match directly. Each cluster is then collapsed to one representative value based on the `strategy` option.
    *
-   * Similarity is computed using the [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/)
-   * DuckDB extension, which is installed and loaded automatically. It scores non-ASCII text by
-   * character.
+   * By default, DuckDB installs and loads the [RapidFuzz](https://query.farm/products/extensions/rapidfuzz/)
+   * extension. If setup fails, the operation reports the error. Use `backend: "portable"`
+   * to score in JavaScript without downloading the extension. Both backends compare
+   * Unicode code points and use unrounded scores. Prefer native scoring for many distinct values.
    *
    * @example
    * ```ts
@@ -5184,7 +5192,10 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * // Normalize 'companyName' into a new column using token_sort_ratio and a threshold of 90
-   * await table.fuzzyClean("companyName", "companyNameClean", 90, { method: "token_sort_ratio" }).log();
+   * await table.fuzzyClean("companyName", "companyNameClean", 90, {
+   *   backend: "portable",
+   *   method: "token_sort_ratio",
+   * }).log();
    * ```
    *
    * @example
@@ -5196,7 +5207,8 @@ export default class SimpleTable extends Simple {
    * @param newColumn - The name of the column to write the normalized values to. Use the same name as `column` to normalize in-place.
    * @param threshold - The minimum similarity score (0–100) for two strings to be considered duplicates. For `method: "ratio"`, a length-based pre-filter is automatically applied based on the threshold to improve performance without losing accuracy.
    * @param options - An optional object with configuration options:
-   * @param options.method - The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
+   * @param options.backend - Use the native extension (`"native"`, default) or JavaScript (`"portable"`).
+   * @param options.method - The RapidFuzz similarity algorithm to use. Defaults to `"ratio"`.
    *   - `"ratio"`: Overall similarity.
    *   - `"partial_ratio"`: Best partial/substring similarity.
    *   - `"token_sort_ratio"`: Similarity after sorting tokens (words), useful for reordered words.
@@ -5216,6 +5228,7 @@ export default class SimpleTable extends Simple {
     newColumn: string,
     threshold: number,
     options: {
+      backend?: "native" | "portable";
       method?: "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
       strategy?: "mostCommon" | "longestString" | "shortestString" | "mostCentral" | "maxScore";
       prefilterPrefixLength?: number;

@@ -565,3 +565,67 @@ test("should be lossless for all methods with justNames.csv", async () => {
 
   await sdb.close();
 });
+
+test("portable cleaning preserves native representatives for all scorers and strategies", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      "New York",
+      "York New",
+      "New York",
+      "New Yorke",
+      "New",
+      "Café",
+      "Caffé",
+      "Cat",
+      "Car",
+      "",
+      null,
+    ].map((name) => ({ name }));
+    for (const method of [
+      "ratio",
+      "partial_ratio",
+      "token_sort_ratio",
+      "token_set_ratio",
+    ] as const) {
+      for (const strategy of [
+        "mostCommon",
+        "longestString",
+        "shortestString",
+        "mostCentral",
+        "maxScore",
+      ] as const) {
+        const options = {
+          method,
+          strategy,
+          prefilterPrefixLength: strategy === "mostCommon" ? 1 : undefined,
+        };
+        const table = sdb.newTable().loadArray(rows);
+        const data = await table
+          .fuzzyClean("name", "native", 65, options)
+          .fuzzyClean("name", "portable", 65, { ...options, backend: "portable" })
+          .getData();
+        expect(
+          data.map((row) => row.portable),
+          method + " " + strategy,
+        ).toStrictEqual(data.map((row) => row.native));
+      }
+    }
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("rejects unsupported portable methods from JavaScript before registering a callback", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ name: "A" }]);
+    await expect(
+      table
+        .fuzzyClean("name", "clean", 90, { backend: "portable", method: "unknown" as "ratio" })
+        .run(),
+    ).rejects.toThrow(/Fuzzy matching method/);
+  } finally {
+    await sdb.close();
+  }
+});

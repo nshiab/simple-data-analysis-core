@@ -1,4 +1,10 @@
-export type FuzzyMethod = "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
+export const fuzzyMethods = [
+  "ratio",
+  "partial_ratio",
+  "token_sort_ratio",
+  "token_set_ratio",
+] as const;
+export type FuzzyMethod = (typeof fuzzyMethods)[number];
 
 export default function buildFuzzyMatchSql(
   leftExpression: string,
@@ -6,11 +12,15 @@ export default function buildFuzzyMatchSql(
   method: FuzzyMethod,
   threshold: number,
   options: {
+    backend?: "native" | "portable";
     decimals?: number;
     prefilterPrefixLength?: number;
   } = {},
 ): { scoreExpression: string; condition: string } {
-  const fuzzyExpression = `rapidfuzz_${method}(${leftExpression}, ${rightExpression})`;
+  const fuzzyExpression =
+    options.backend === "portable"
+      ? `__sda_${method}(ENCODE(${leftExpression}), ENCODE(${rightExpression}))`
+      : `rapidfuzz_${method}(${leftExpression}, ${rightExpression})`;
   const scoreExpression =
     options.decimals === undefined
       ? fuzzyExpression

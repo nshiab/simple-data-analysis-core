@@ -5,7 +5,7 @@ import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
 import buildFuzzyMatchSql from "../helpers/buildFuzzyMatchSql.ts";
-import ensureRapidFuzz from "../helpers/ensureRapidFuzz.ts";
+import ensureFuzzyScorer from "../helpers/ensureFuzzyScorer.ts";
 import selectFuzzyReplacements, { type FuzzyPair } from "../helpers/selectFuzzyReplacements.ts";
 
 export default function fuzzyClean(
@@ -14,6 +14,7 @@ export default function fuzzyClean(
   newColumn: string,
   threshold: number,
   options: {
+    backend?: "native" | "portable";
     method?: "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
     strategy?: "mostCommon" | "longestString" | "shortestString" | "mostCentral" | "maxScore";
     prefilterPrefixLength?: number;
@@ -36,6 +37,7 @@ async function executeFuzzyClean(
   newColumn: string,
   threshold: number,
   options: {
+    backend?: "native" | "portable";
     method?: "ratio" | "partial_ratio" | "token_sort_ratio" | "token_set_ratio";
     strategy?: "mostCommon" | "longestString" | "shortestString" | "mostCentral" | "maxScore";
     prefilterPrefixLength?: number;
@@ -43,19 +45,20 @@ async function executeFuzzyClean(
 ): Promise<void> {
   const method = options.method ?? "ratio";
   const strategy = options.strategy ?? "mostCommon";
-  const { scoreExpression, condition } = buildFuzzyMatchSql(
-    "a.value",
-    "b.value",
-    method,
-    threshold,
-    { prefilterPrefixLength: options.prefilterPrefixLength },
-  );
   const queryOptions = mergeOptions(table, {
     table: table.name,
     method: "fuzzyClean()",
     parameters: { column, newColumn, threshold, options },
   });
-  await ensureRapidFuzz(table, queryOptions);
+  await ensureFuzzyScorer(table, method, options.backend, queryOptions);
+
+  const { scoreExpression, condition } = buildFuzzyMatchSql(
+    "a.value",
+    "b.value",
+    method,
+    threshold,
+    { backend: options.backend, prefilterPrefixLength: options.prefilterPrefixLength },
+  );
 
   // Compute fuzzy pairs and embed counts for both sides. Only values that
   // appear in at least one pair above the threshold can be normalized —
