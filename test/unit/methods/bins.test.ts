@@ -266,8 +266,7 @@ test("bins keeps SQL size bounded across sparse ranges", async () => {
     const table = sdb.newTable("sparse");
     const runQuery = vi.spyOn(table, "runQuery");
     let smallQuerySize: number | undefined;
-    // Check modest ranges first so an interval-by-interval regression fails
-    // before it can generate a million clauses.
+    // Check smaller ranges first to catch regressions before generating huge SQL.
     for (const max of [10, 100, 1_000_000]) {
       await sdb.customQuery(`CREATE OR REPLACE TABLE sparse AS
         SELECT x::DOUBLE AS x FROM (VALUES (0), (${max}), (NULL)) t(x)`);

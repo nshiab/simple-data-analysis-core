@@ -15,7 +15,6 @@ export default function bins(
     startValue?: number;
   } = {},
 ) {
-  // This validation does not need the database, so it stays at call time.
   if (!Number.isFinite(interval) || interval <= 0) {
     throw new Error("bins() interval must be a finite number greater than 0.");
   }
@@ -28,9 +27,6 @@ export default function bins(
   if (options.startValue !== undefined && !Number.isFinite(options.startValue)) {
     throw new Error("bins() startValue must be a finite number.");
   }
-  // The intervals depend on the minimum and maximum values of the data, so
-  // bins can't be expressed as a single SELECT over its input: it executes
-  // as a barrier.
   options = structuredClone(options);
   queueOp(simpleTable, {
     kind: "barrier",
@@ -78,8 +74,7 @@ async function binsQuery(
     "bins()",
   );
 
-  // The minimum and maximum are computed in one scan instead of one
-  // getMin/getMax query each.
+  // Validate the data range before computing the bins.
   const minMax = await queryDB(
     SimpleTable,
     `SELECT MIN(${quoteIdentifier(column)}) AS "min", MAX(${quoteIdentifier(
@@ -118,14 +113,14 @@ async function binsQuery(
     throw new Error("bins() range contains too many intervals.");
   }
 
-  // The validated output name is also safe to use for an intermediate index.
-  // Estimate in DOUBLE to avoid integer subtraction overflow, then check both
-  // boundaries in decimal arithmetic: e.g. FLOOR(0.3 / 0.1) can return 2.
   const value = quoteIdentifier(column);
+  // Reuse the validated start column name for the temporary index.
   const index = quoteIdentifier(startColumn);
   const lower = `(${startValue} + ${index} * ${interval})`;
   const upper = `(${startValue} + (${index} + 1) * ${interval})`;
 
+  // Estimate in DOUBLE to avoid integer overflow.
+  // Correct rounding errors such as FLOOR(0.3 / 0.1) returning 2.
   return `CREATE OR REPLACE TABLE ${quoteIdentifier(SimpleTable.name)} AS
     SELECT * EXCLUDE (${index}),
       ${lower}::DOUBLE AS ${index},
