@@ -1,4 +1,4 @@
-import { test, expect } from "vite-plus/test";
+import { test, expect, vi } from "vite-plus/test";
 import { assertThrows, assertRejects } from "../../helpers/assertions.ts";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
@@ -229,6 +229,60 @@ test("bins assigns decimal boundaries without gaps from repeated addition", asyn
       { value: 0.059, start: 0.05, end: 0.06 },
       { value: 0.06, start: 0.06, end: 0.07 },
     ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("bins distinguishes decimal boundaries from adjacent values with a negative origin", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const data = await sdb
+      .newTable()
+      .loadArray([
+        { value: -0.1 },
+        { value: -0.00000000000000001 },
+        { value: 0 },
+        { value: 0.29999999999999993 },
+        { value: 0.3 },
+      ])
+      .bins("value", 0.1, "lo", "hi", { startValue: -0.2 })
+      .getData();
+    expect(data).toStrictEqual([
+      { value: -0.1, lo: -0.1, hi: 0 },
+      { value: -0.00000000000000001, lo: -0.1, hi: 0 },
+      { value: 0, lo: 0, hi: 0.1 },
+      { value: 0.29999999999999993, lo: 0.2, hi: 0.3 },
+      { value: 0.3, lo: 0.3, hi: 0.4 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("bins keeps SQL size bounded across sparse ranges", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("sparse");
+    const runQuery = vi.spyOn(table, "runQuery");
+    let smallQuerySize: number | undefined;
+    // Check modest ranges first so an interval-by-interval regression fails
+    // before it can generate a million clauses.
+    for (const max of [10, 100, 1_000_000]) {
+      await sdb.customQuery(`CREATE OR REPLACE TABLE sparse AS
+        SELECT x::DOUBLE AS x FROM (VALUES (0), (${max}), (NULL)) t(x)`);
+      runQuery.mockClear();
+      await table.bins("x", 1, "lo", "hi").run();
+      const size = runQuery.mock.calls.reduce((sum, [query]) => sum + query.length, 0);
+      expect(size).toBeGreaterThan(0);
+      smallQuerySize ??= size;
+      expect(size).toBeLessThanOrEqual(smallQuerySize + 100);
+      expect(await table.getData()).toStrictEqual([
+        { x: 0, lo: 0, hi: 1 },
+        { x: max, lo: max, hi: max + 1 },
+        { x: null, lo: null, hi: null },
+      ]);
+    }
   } finally {
     await sdb.close();
   }

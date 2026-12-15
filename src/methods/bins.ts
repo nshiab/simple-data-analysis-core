@@ -113,35 +113,32 @@ async function binsQuery(
   if (typeof maxValue !== "number" || !Number.isFinite(maxValue)) {
     throw new Error(`maxValue of ${column} is not a finite number`);
   }
-  const starts: string[] = [];
-  const ends: string[] = [];
-  // Include the bin beginning at the maximum, even if floating-point division
-  // places an exact boundary slightly below its integer index.
   const lastBin = Math.ceil((maxValue - startValue) / interval);
   if (!Number.isSafeInteger(lastBin)) {
     throw new Error("bins() range contains too many intervals.");
   }
-  for (let i = 0; i <= lastBin; i++) {
-    // Let SQL evaluate the boundaries from numeric literals, avoiding repeated
-    // floating-point addition in JavaScript for fractional intervals.
-    // Decimal indices also prevent integer-only expressions from overflowing
-    // DuckDB's inferred INT32 type when an end exceeds that range.
-    const start = `(${startValue} + ${i}.0 * ${interval})`;
-    const end = `(${startValue} + ${i + 1}.0 * ${interval})`;
-    const condition = `WHEN ${quoteIdentifier(column)} >= ${start} AND ${quoteIdentifier(
-      column,
-    )} < ${end}`;
-    starts.push(`${condition} THEN ${start}`);
-    ends.push(`${condition} THEN ${end}`);
-  }
 
-  // Keep both outputs numeric, including fractional boundaries. Null source
-  // values match no interval and yield null in both output columns.
-  const query = `CREATE OR REPLACE TABLE ${quoteIdentifier(SimpleTable.name)} AS
-    SELECT *,
-      CAST(CASE ${starts.join("\n")} END AS DOUBLE) AS ${quoteIdentifier(startColumn)},
-      CAST(CASE ${ends.join("\n")} END AS DOUBLE) AS ${quoteIdentifier(endColumn)}
-    FROM ${quoteIdentifier(SimpleTable.name)}`;
+  // The validated output name is also safe to use for an intermediate index.
+  // Estimate in DOUBLE to avoid integer subtraction overflow, then check both
+  // boundaries in decimal arithmetic: e.g. FLOOR(0.3 / 0.1) can return 2.
+  const value = quoteIdentifier(column);
+  const index = quoteIdentifier(startColumn);
+  const lower = `(${startValue} + ${index} * ${interval})`;
+  const upper = `(${startValue} + (${index} + 1) * ${interval})`;
 
-  return query;
+  return `CREATE OR REPLACE TABLE ${quoteIdentifier(SimpleTable.name)} AS
+    SELECT * EXCLUDE (${index}),
+      ${lower}::DOUBLE AS ${index},
+      ${upper}::DOUBLE AS ${quoteIdentifier(endColumn)}
+    FROM (
+      SELECT * REPLACE (CASE
+        WHEN ${value} < ${lower} THEN ${index} - 1
+        WHEN ${value} >= ${upper} THEN ${index} + 1
+        ELSE ${index}
+      END AS ${index})
+      FROM (
+        SELECT *, FLOOR((${value}::DOUBLE - (${startValue})) / ${interval})::DECIMAL(19, 0) AS ${index}
+        FROM ${quoteIdentifier(SimpleTable.name)}
+      )
+    )`;
 }
