@@ -184,7 +184,7 @@ async function executeUpdateWithJS(
       const outputJSON = keys.filter(
         (key) => types[key] === "JSON" || (added && added.types[newKeys.indexOf(key)] === "JSON"),
       );
-      if (outputGeometry.length) await ensureSpatial(simpleTable, "updateWithJS()");
+      if (outputGeometry.length) await ensureSpatial(simpleTable);
       const geometryData = new Map(
         outputGeometry.map((key) => [
           key,

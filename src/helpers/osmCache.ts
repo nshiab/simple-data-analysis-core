@@ -124,7 +124,7 @@ async function loadEntry(
     );
   }
   const started = Date.now();
-  await ensureSpatial(table, "Restoring an OpenStreetMap cache");
+  await ensureSpatial(table);
   try {
     await queryDB(
       table,

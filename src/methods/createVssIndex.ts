@@ -75,7 +75,7 @@ async function executeCreateVssIndex(
       column,
       options: indexOptions,
     };
-    await ensureExtension(simpleTable, "vss", { feature: "createVssIndex()" });
+    await ensureExtension(simpleTable, "vss");
     await simpleTable.sdb.customQuery(
       `${
         simpleTable.sdb.file !== ":memory:"

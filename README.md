@@ -63,56 +63,6 @@ Use `await table.run()` or `await sdb.run()` to execute pending work without
 reading or exporting a result. Both execute queued operations across all tables
 in the database, in the order the methods were called.
 
-## DuckDB extensions
-
-Local CSV, JSON and Parquet files need no extra downloads. By default,
-SDA-core installs and loads other extensions on first use, including when
-restoring a database or cache.
-
-| Feature                                     | Extension                           | Publisher            |
-| ------------------------------------------- | ----------------------------------- | -------------------- |
-| Geometry and geospatial files               | `spatial`                           | DuckDB               |
-| Full-text search and HNSW vector indexes    | `fts`, `vss`                        | DuckDB               |
-| SQLite, XLSX and remote HTTP(S) or S3 files | `sqlite_scanner`, `excel`, `httpfs` | DuckDB               |
-| Raw OpenStreetMap imports                   | `spatial` and `osmium`              | DuckDB and Community |
-| Native fuzzy matching                       | `rapidfuzz`                         | Query.Farm           |
-
-For offline use, provision only the extensions you need while online, under
-the same account and with the same DuckDB version and platform. Extension
-authors can use the same helper inside their queued operations.
-
-```ts
-import { SimpleDB } from "@nshiab/simple-data-analysis-core";
-import { ensureExtension } from "@nshiab/simple-data-analysis-core/helpers";
-
-const setup = new SimpleDB();
-await ensureExtension(setup, "spatial");
-await setup.close();
-
-const sdb = new SimpleDB({
-  extensions: { allowInstall: false, officialOnly: true },
-});
-await sdb.newTable().loadGeoData("districts.geojson").log();
-await sdb.close();
-```
-
-Keep DuckDB’s extension directory (normally `~/.duckdb/extensions`) and,
-for Query.Farm, the trusted repository registration under
-`~/.duckdb/extension_repositories`. Reprovision after a DuckDB upgrade.
-
-The settings are independent and apply before opening the database.
-
-- `allowInstall: false` disables automatic installation and keeps SDA-core
-  from issuing `INSTALL` or registering repositories. DuckDB can still load
-  preinstalled extensions and read remote data.
-- `officialOnly: true` blocks community and custom extensions, even when
-  installed. DuckDB can still download official extensions unless you also
-  set `allowInstall: false`.
-
-Only run trusted SQL. These options do not sandbox caller code. In particular,
-`allowInstall: false` does not intercept explicit `INSTALL` statements in
-`customQuery()` or third-party methods.
-
 ## Performance benchmarks
 
 These are end-to-end workflow comparisons.

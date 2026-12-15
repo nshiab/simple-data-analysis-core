@@ -19,7 +19,7 @@ export default async function prepareDbExtensions(
     definitions.some((index) => index.kind === "vss") ||
     physicalIndexes!.some((index) => /\bUSING\s+HNSW\b/i.test(String(index.sql)))
   ) {
-    await ensureExtension(sdb, "vss", { feature: "Opening a vector index" });
+    await ensureExtension(sdb, "vss");
     await queryDbFile(sdb, "SET hnsw_enable_experimental_persistence = true;");
   }
   const ftsSchemas = await queryDbFile(
@@ -30,7 +30,7 @@ export default async function prepareDbExtensions(
     { returnData: true },
   );
   if (definitions.some((index) => index.kind === "fts") || ftsSchemas!.length > 0) {
-    await ensureExtension(sdb, "fts", { feature: "Opening a full-text index" });
+    await ensureExtension(sdb, "fts");
   }
   if (!sdb.spatialLoaded) {
     const geometryColumns = await queryDbFile(
@@ -40,7 +40,7 @@ export default async function prepareDbExtensions(
       { returnData: true },
     );
     if (geometryColumns!.length > 0) {
-      await ensureExtension(sdb, "spatial", { feature: "Opening a spatial database" });
+      await ensureExtension(sdb, "spatial");
     }
   }
 }

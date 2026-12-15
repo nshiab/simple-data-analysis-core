@@ -71,7 +71,7 @@ export async function loadCacheDatabase(
   const cacheDatabase = quoteIdentifier(CACHE_DATABASE);
   const currentDatabase = quoteIdentifier(await getCurrentDatabase(table));
   if (geo) {
-    await ensureExtension(table, "spatial", { feature: "Restoring a spatial cache" });
+    await ensureExtension(table, "spatial");
   }
   await loadIndexExtensions(table, indexes);
   table.indexes = [];
@@ -107,10 +107,10 @@ async function getCurrentDatabase(table: SimpleTable): Promise<string> {
 
 async function loadIndexExtensions(table: SimpleTable, indexes: IndexDefinition[]): Promise<void> {
   if (indexes.some((index) => index.kind === "vss")) {
-    await ensureExtension(table, "vss", { feature: "Caching a vector index" });
+    await ensureExtension(table, "vss");
   }
   if (indexes.some((index) => index.kind === "fts")) {
-    await ensureExtension(table, "fts", { feature: "Caching a full-text index" });
+    await ensureExtension(table, "fts");
   }
 }
 

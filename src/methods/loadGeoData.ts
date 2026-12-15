@@ -52,9 +52,8 @@ async function executeLoadGeoData(
     options.columns !== undefined && options.columns.length > 0
       ? options.columns.map(quoteIdentifier).join(", ")
       : "*";
-  await ensureSpatial(simpleTable, "loadGeoData()");
-  if (/^(https?|s3):\/\//i.test(file))
-    await ensureExtension(simpleTable, "httpfs", { feature: "loadGeoData()" });
+  await ensureSpatial(simpleTable);
+  if (/^(https?|s3):\/\//i.test(file)) await ensureExtension(simpleTable, "httpfs");
   const conditions = options.conditions ? ` WHERE ${options.conditions}` : "";
   const queryOptions = mergeOptions(simpleTable, {
     table: simpleTable.name,

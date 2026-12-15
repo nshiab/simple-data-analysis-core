@@ -14,8 +14,8 @@ export default async function loadOsmFile(
     parameters: { [key: string]: unknown };
   },
 ): Promise<void> {
-  await ensureSpatial(table, context.method);
-  await ensureExtension(table, "osmium", { feature: context.method });
+  await ensureSpatial(table);
+  await ensureExtension(table, "osmium");
   await queryDB(
     table,
     `CREATE OR REPLACE TABLE ${quoteIdentifier(table.name)} AS

@@ -26,8 +26,7 @@ export default async function writeData(
     throw new Error("Table contains geometry columns. Use writeGeoData() instead.");
   }
 
-  if (extension === "sqlite")
-    await ensureExtension(simpleTable, "sqlite", { feature: "writeData()" });
+  if (extension === "sqlite") await ensureExtension(simpleTable, "sqlite");
   createDirectory(file);
 
   if (options.dataAsArrays) {

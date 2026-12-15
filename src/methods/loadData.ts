@@ -1,4 +1,3 @@
-import ensureExtension from "../helpers/ensureExtension.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import parseValue from "../helpers/parseValue.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -52,16 +51,8 @@ export default function loadData(
     parameters: { files, options },
     rawSQL: options.conditions === undefined ? undefined : [options.conditions],
     schema: knownSourceSchema(sources, options),
-    buildSelect: async () => {
-      if (sources.some((file) => /^(https?|s3):\/\//i.test(file)))
-        await ensureExtension(simpleTable, "httpfs", { feature: "loadData()" });
-      if (typeof select === "string") return select;
-      if ("excel" in select) {
-        await ensureExtension(simpleTable, "excel", { feature: "loadData()" });
-        return select.excel;
-      }
-      return buildParquetSelect(simpleTable, files, options, select);
-    },
+    buildSelect: () =>
+      typeof select === "string" ? select : buildParquetSelect(simpleTable, files, options, select),
   });
 }
 
@@ -120,18 +111,15 @@ function knownSourceSchema(
 
 export function loadDataQuery(table: string, files: string[], options: LoadDataOptions = {}) {
   const select = loadDataSelect(files, options);
-  if (typeof select !== "string" && !("excel" in select)) {
+  if (typeof select !== "string") {
     throw new Error("Parquet column types require the queued loadData() method.");
   }
-  return `CREATE OR REPLACE TABLE ${quoteIdentifier(table)} AS ${typeof select === "string" ? select : select.excel};`;
+  return `CREATE OR REPLACE TABLE ${quoteIdentifier(table)} AS ${select};`;
 }
 
 type ParquetSelect = { scan: string; overrides: [string, string][]; limit: string };
 
-function loadDataSelect(
-  files: string[],
-  options: LoadDataOptions,
-): string | ParquetSelect | { excel: string } {
+function loadDataSelect(files: string[], options: LoadDataOptions): string | ParquetSelect {
   if (Object.values(options.columnTypes ?? {}).some((type) => /^\s*geometry\b/i.test(type))) {
     throw new Error(
       "Geometry column types are not supported by loadData(). Use loadGeoData() instead.",
@@ -238,11 +226,9 @@ function loadDataSelect(
         ? `, all_varchar=${String(options.allText).toUpperCase()}`
         : "";
 
-    return {
-      excel: `SELECT ${selectColumns} FROM read_xlsx(${parseValue(files[0])}${
-        options.sheet ? `, sheet=${parseValue(options.sheet)}` : ""
-      }${header}${allText})${conditions}${limit}`,
-    };
+    return `SELECT ${selectColumns} FROM read_xlsx(${parseValue(files[0])}${
+      options.sheet ? `, sheet=${parseValue(options.sheet)}` : ""
+    }${header}${allText})${conditions}${limit}`;
   } else {
     throw unsupportedFileTypeError(files[0], options.fileType, fileExtension);
   }

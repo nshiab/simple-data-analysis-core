@@ -54,7 +54,7 @@ export default async function writeDB(
   const indexes = getDbIndexes(sdb);
   await readDbMetadata(sdb, database);
   await prepareDbExtensions(sdb, database, indexes);
-  if (type === "sqlite") await ensureExtension(sdb, "sqlite", { feature: "writeDB()" });
+  if (type === "sqlite") await ensureExtension(sdb, "sqlite");
   createDirectory(output);
   const directory = mkdtempSync(join(dirname(output), ".sda-export-"));
   const temporary = join(directory, "snapshot.db");

@@ -6,5 +6,5 @@ export default async function ensureRapidFuzz(
   table: SimpleTable,
   options: Parameters<typeof queryDB>[2],
 ): Promise<void> {
-  await ensureExtension(table, "rapidfuzz", { feature: options.method ?? "Fuzzy matching" });
+  await ensureExtension(table, "rapidfuzz", options);
 }

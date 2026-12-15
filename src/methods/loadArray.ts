@@ -180,7 +180,7 @@ export async function executePreparedArray(simpleTable: SimpleTable, prepared: P
   const storageTypes = types.map((type) =>
     type.startsWith("GEOMETRY") || type === "JSON" ? "VARCHAR" : type,
   );
-  if (hasGeometry) await ensureSpatial(simpleTable, "loadArray()");
+  if (hasGeometry) await ensureSpatial(simpleTable);
   try {
     await simpleTable.sdb.customQuery(
       `CREATE ${needsConversion ? "TEMP" : "OR REPLACE"} TABLE ${quoteIdentifier(staged)}(${keys

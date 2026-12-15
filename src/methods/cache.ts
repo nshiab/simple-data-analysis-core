@@ -1,4 +1,3 @@
-import { ExtensionSetupError } from "../helpers/ensureExtension.ts";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type SimpleTable from "../class/SimpleTable.ts";
 import crypto from "node:crypto";
@@ -173,8 +172,7 @@ export default async function cache<Table extends SimpleTable>(
       const start = Date.now();
       try {
         await loadCacheDatabase(table, cache.file, cache.indexes ?? [], cache.geo);
-      } catch (error) {
-        if (error instanceof ExtensionSetupError) throw error;
+      } catch {
         if (options.verbose) {
           console.log("Could not load cached data. Recomputing...");
         }

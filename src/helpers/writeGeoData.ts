@@ -31,7 +31,7 @@ export default async function writeGeoData(
   if (!types.some(([, type]) => type.toLowerCase().includes("geometry"))) {
     throw new Error("Table contains no geometry columns. Use writeData() instead.");
   }
-  if (fileExtension !== "geoparquet") await ensureSpatial(table, "writeGeoData()");
+  if (fileExtension !== "geoparquet") await ensureSpatial(table);
   createDirectory(file);
   if (fileExtension === "geojson" || fileExtension === "json") {
     const dateColumns =

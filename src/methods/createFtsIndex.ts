@@ -1,4 +1,3 @@
-import ensureExtension from "../helpers/ensureExtension.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import camelCase from "../helpers/camelCase.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -80,8 +79,6 @@ export async function executeCreateFtsIndex(
   const indexPosition = simpleTable.indexes.findIndex(({ name }) => name === indexName);
   const indexExists = indexPosition >= 0;
 
-  if (!indexExists || options.overwrite)
-    await ensureExtension(simpleTable, "fts", { feature: "createFtsIndex()" });
   if (indexExists && options.overwrite) {
     if (options.verbose) {
       console.log(`\nDropping existing FTS index on ${quoteIdentifier(textColumn)} column...`);

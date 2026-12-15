@@ -15,7 +15,6 @@ import getCurrentDatabase from "../helpers/getCurrentDatabase.ts";
 import getDbIndexes from "../helpers/getDbIndexes.ts";
 import readDbMetadata from "../helpers/readDbMetadata.ts";
 import writeDbMetadata from "../helpers/writeDbMetadata.ts";
-import { configureExtensions, type ExtensionPolicy } from "../helpers/ensureExtension.ts";
 import prepareDbExtensions from "../helpers/prepareDbExtensions.ts";
 import setDbProps from "../helpers/setDbProps.ts";
 import queryDbFile from "../helpers/queryDbFile.ts";
@@ -229,7 +228,6 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
   #closePromise: Promise<SimpleDB> | null = null;
   #startPromise: Promise<SimpleDB> | null = null;
   #initialized = false;
-  readonly #extensions: ExtensionPolicy;
   /**
    * The database lifecycle state. This is for internal use only.
    *
@@ -379,18 +377,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * });
    * ```
    *
-   * @example
-   * ```ts
-   * const sdb = new SimpleDB({
-   *   extensions: { allowInstall: false, officialOnly: true },
-   * });
-   * await sdb.newTable().loadData("employees.csv").log();
-   * ```
-   *
    * @param options - Configuration options for the SimpleDB instance.
-   * @param options.extensions - DuckDB extension policy, applied before opening the database. Only run trusted SQL.
-   * @param options.extensions.allowInstall - Allow Core to install extensions and DuckDB to auto-install them (default true). False requires preinstallation and does not prevent explicit INSTALL in caller SQL.
-   * @param options.extensions.officialOnly - Restrict extensions to DuckDB's official publisher (default false). Blocks community and custom repositories, including preinstalled binaries.
    * @param options.file - A `.db` or `.duckdb` file to open or create. Defaults to an in-memory database.
    * @param options.overwrite - If true, replaces an existing file on first use. Defaults to false, which opens the existing file.
    * @param options.readOnly - Opens an existing DuckDB file read-only. Defaults to false. Requires a file and cannot be combined with overwrite.
@@ -410,7 +397,6 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    */
   constructor(
     options: {
-      extensions?: { allowInstall?: boolean; officialOnly?: boolean };
       file?: string;
       overwrite?: boolean;
       readOnly?: boolean;
@@ -429,7 +415,6 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
     } = {},
   ) {
     super(options);
-    this.#extensions = { ...options.extensions };
     if (
       options.expressionSyntax !== undefined &&
       !["js", "sql"].includes(options.expressionSyntax)
@@ -518,15 +503,8 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
       }
     }
 
-    if (this.#extensions.allowInstall === false)
-      databaseOptions.autoinstall_known_extensions = "false";
-    if (this.#extensions.officialOnly) {
-      databaseOptions.allow_community_extensions = "false";
-      databaseOptions.allow_extension_repositories = "forbidden";
-    }
     this.db = await DuckDBInstance.create(this.file, databaseOptions);
     this.connection = await this.db.connect();
-    configureExtensions(this.connection, this.#extensions);
 
     // Keep temporal parsing, extraction, and serialization deterministic
     // across machines. DuckDB otherwise inherits the process timezone.
