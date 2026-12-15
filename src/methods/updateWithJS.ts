@@ -96,6 +96,23 @@ async function executeUpdateWithJS(
     }
   }
 
+  const table = quoteIdentifier(simpleTable.name);
+  const columns = Object.keys(types)
+    .map((key) =>
+      geometryColumns.includes(key)
+        ? `ST_AsGeoJSON(${quoteIdentifier(key)})::VARCHAR AS ${quoteIdentifier(key)}`
+        : quoteIdentifier(key),
+    )
+    .join(", ");
+  function pageQuery(condition: string, limit: number) {
+    const page = `${table} WHERE ${condition} ORDER BY rowid LIMIT ${limit}`;
+    // Select the batch before serializing geometry, especially when filling
+    // a sparse page from a potentially large tail of the table.
+    return geometryBatch
+      ? `SELECT ${columns}, __sda_rowid FROM (SELECT *, rowid AS __sda_rowid FROM ${page}) AS __sda_batch ORDER BY __sda_rowid`
+      : `SELECT ${columns}, rowid AS __sda_rowid FROM ${page}`;
+  }
+
   // Rows are pulled in batches by rowid, passed through the modifier, and
   // accumulated in a temporary table, so only one batch of rows is
   // materialized in JS memory at a time.
@@ -106,36 +123,29 @@ async function executeUpdateWithJS(
   try {
     let first = true;
     let accumulatorSchema: string | undefined;
-    let lastRowid: bigint | null = null;
+    let lastRowid = -1n;
     let sawRows = false;
     let outputOffset = 0;
     let inputOffset = 0;
 
     while (true) {
-      const page = `${quoteIdentifier(simpleTable.name)}${
-        lastRowid === null ? "" : ` WHERE rowid > ${lastRowid}`
-      }${batchSize === undefined ? "" : ` ORDER BY rowid LIMIT ${batchSize}`}`;
-      // Select the batch before serializing geometry. Otherwise DuckDB can
-      // evaluate ST_AsGeoJSON on remaining rows before applying the LIMIT,
-      // repeatedly converting polygons that belong to later batches.
-      const from = geometryBatch
-        ? `(SELECT *, rowid AS __sda_rowid FROM ${page}) AS __sda_batch ORDER BY __sda_rowid`
-        : page;
-      const source = await readMutationRows(
-        simpleTable.connection!,
-        `SELECT ${Object.keys(types)
-          .map((key) =>
-            geometryColumns.includes(key)
-              ? `ST_AsGeoJSON(${quoteIdentifier(key)})::VARCHAR AS ${quoteIdentifier(key)}`
-              : quoteIdentifier(key),
-          )
-          .join(", ")}${
-          batchSize === undefined ? "" : geometryBatch ? ", __sda_rowid" : ", rowid AS __sda_rowid"
-        } FROM ${from}`,
-        batchSize === undefined ? undefined : "__sda_rowid",
-      );
+      // Bound the sort to one page of consecutive row IDs. Deletions may
+      // leave even a whole range empty, so fill any shortfall with the next
+      // live rows beyond the upper bound before invoking the modifier.
+      const upper = lastRowid + BigInt(batchSize ?? 0);
+      const source =
+        batchSize === undefined
+          ? await readMutationRows(simpleTable.connection!, `SELECT ${columns} FROM ${table}`)
+          : await readMutationRows(
+              simpleTable.connection!,
+              pageQuery(`rowid > ${lastRowid} AND rowid <= ${upper}`, batchSize),
+              "__sda_rowid",
+              (count) =>
+                count < batchSize ? pageQuery(`rowid > ${upper}`, batchSize - count) : undefined,
+            );
       const batch = source.rows;
       const inputCount = batch.length;
+      const finalBatch = batchSize === undefined || inputCount < batchSize;
       if (inputCount === 0 && sawRows) break;
       sawRows ||= inputCount > 0;
       if (batchSize !== undefined && batch.length > 0) {
@@ -154,7 +164,7 @@ async function executeUpdateWithJS(
       const modified = await dataModifier(batch);
       if (modified.length === 0) {
         if (!sawRows) return;
-        if (batchSize === undefined) break;
+        if (finalBatch) break;
         continue;
       }
       const keys = Object.keys(modified[0]);
@@ -256,7 +266,7 @@ async function executeUpdateWithJS(
           )} BY NAME SELECT ${projection} FROM ${quoteIdentifier(scratch.name)}`,
         );
       }
-      if (batchSize === undefined || inputCount === 0) break;
+      if (finalBatch) break;
     }
 
     if (first) {

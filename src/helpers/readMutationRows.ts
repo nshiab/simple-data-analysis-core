@@ -14,6 +14,7 @@ export default async function readMutationRows(
   connection: DuckDBConnection,
   query: string,
   cursorColumn?: string,
+  fillPage?: (rowCount: number) => string | undefined,
 ) {
   let lastCursorValue: DuckDBValue | undefined;
   const dates = new WeakMap<Date, { millis: number; value: DuckDBValue }>();
@@ -78,34 +79,37 @@ export default async function readMutationRows(
     }
     return value as DuckDBValue;
   };
-  const result = await connection.run(query);
-  try {
-    const names = result.deduplicatedColumnNames();
-    const types = result.columnTypes();
-    const cursorIndex = cursorColumn === undefined ? -1 : names.indexOf(cursorColumn);
-    const rows: Record<string, unknown>[] = [];
-    while (true) {
-      const chunk = await result.fetchChunk();
-      if (!chunk || chunk.rowCount === 0) break;
-      const offset = rows.length;
-      for (let i = 0; i < chunk.rowCount; i++) rows.push({});
-      for (let i = 0; i < names.length; i++) {
-        if (i === cursorIndex) {
-          lastCursorValue = chunk.getColumnVector(i).getItem(chunk.rowCount - 1);
-          continue;
+  // A page split across two reads needs a single date map so values from
+  // either read retain their original sub-millisecond precision.
+  const rows: Record<string, unknown>[] = [];
+  async function read(sql: string) {
+    const result = await connection.run(sql);
+    try {
+      const names = result.deduplicatedColumnNames();
+      const types = result.columnTypes();
+      const cursorIndex = cursorColumn === undefined ? -1 : names.indexOf(cursorColumn);
+      while (true) {
+        const chunk = await result.fetchChunk();
+        if (!chunk || chunk.rowCount === 0) break;
+        const offset = rows.length;
+        for (let i = 0; i < chunk.rowCount; i++) rows.push({});
+        for (let i = 0; i < names.length; i++) {
+          if (i === cursorIndex) {
+            lastCursorValue = chunk.getColumnVector(i).getItem(chunk.rowCount - 1);
+            continue;
+          }
+          chunk.visitColumnValues(i, (value, row) => {
+            rows[offset + row][names[i]] = convert(value);
+          });
         }
-        chunk.visitColumnValues(i, (value, row) => {
-          rows[offset + row][names[i]] = convert(value);
-        });
       }
+      return new Map(names.flatMap((name, i) => (i === cursorIndex ? [] : [[name, types[i]]])));
+    } finally {
+      result.closeSync();
     }
-    return {
-      rows,
-      types: new Map(names.flatMap((name, i) => (i === cursorIndex ? [] : [[name, types[i]]]))),
-      lastCursorValue,
-      toNative,
-    };
-  } finally {
-    result.closeSync();
   }
+  const types = await read(query);
+  const remainder = fillPage?.(rows.length);
+  if (remainder !== undefined) await read(remainder);
+  return { rows, types, lastCursorValue, toNative };
 }
