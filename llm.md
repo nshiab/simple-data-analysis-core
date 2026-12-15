@@ -1,4 +1,4 @@
-**Simple Data Analysis Core v2.1.33**
+**Simple Data Analysis Core v2.1.34**
 
 ***
 
@@ -15267,6 +15267,53 @@ Nothing. Existing directories are left unchanged.
 ```ts
 import { createDirectory } from "@nshiab/simple-data-analysis-core/helpers";
 createDirectory("output/tables/results.csv"); // Creates output/tables.
+```
+
+***
+
+### ensureExtension()
+
+> **ensureExtension**(`simple`, `name`, `options?`): `Promise`\<`void`\>
+
+Defined in: src/helpers/ensureExtension.ts:33
+
+Installs and loads an extension once per connection. Concurrent calls share the same request.
+
+#### Parameters
+
+##### simple
+
+`DuckDBConnection` \| [`SimpleTable`](#simpletable) \| [`SimpleDB`](#simpledb)\<[`SimpleTable`](#simpletable)\>
+
+The database, table or DuckDB connection that needs the extension.
+
+##### name
+
+`"spatial"` \| `"vss"` \| `"fts"` \| `"sqlite"` \| `"httpfs"` \| `"osmium"` \| `"rapidfuzz"`
+
+The extension to load.
+
+##### options?
+
+Query diagnostics for the calling method.
+
+###### method?
+
+`string` \| `null`
+
+The method to identify if loading fails.
+
+#### Returns
+
+`Promise`\<`void`\>
+
+A promise that resolves when the extension is ready.
+
+#### Example
+
+```ts
+import { ensureExtension } from "@nshiab/simple-data-analysis-core/helpers";
+await ensureExtension(sdb, "vss");
 ```
 
 ***
