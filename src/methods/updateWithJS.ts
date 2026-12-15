@@ -106,16 +106,12 @@ async function executeUpdateWithJS(
     .join(", ");
   function pageQuery(condition: string, limit: number) {
     const page = `${table} WHERE ${condition} ORDER BY rowid LIMIT ${limit}`;
-    // Select the batch before serializing geometry, especially when filling
-    // a sparse page from a potentially large tail of the table.
+    // Apply LIMIT before converting geometry to avoid repeated serialization.
     return geometryBatch
       ? `SELECT ${columns}, __sda_rowid FROM (SELECT *, rowid AS __sda_rowid FROM ${page}) AS __sda_batch ORDER BY __sda_rowid`
       : `SELECT ${columns}, rowid AS __sda_rowid FROM ${page}`;
   }
 
-  // Rows are pulled in batches by rowid, passed through the modifier, and
-  // accumulated in a temporary table, so only one batch of rows is
-  // materialized in JS memory at a time.
   const suffix = Math.random().toString(36).slice(2, 10);
   const scratch = simpleTable.sdb.newTable(`updateWithJS_scratch_${suffix}`);
   const accumulator = `updateWithJS_accumulator_${suffix}`;
@@ -129,9 +125,7 @@ async function executeUpdateWithJS(
     let inputOffset = 0;
 
     while (true) {
-      // Bound the sort to one page of consecutive row IDs. Deletions may
-      // leave even a whole range empty, so fill any shortfall with the next
-      // live rows beyond the upper bound before invoking the modifier.
+      // Deleted rows can leave gaps, so fill incomplete batches with later rows.
       const upper = lastRowid + BigInt(batchSize ?? 0);
       const source =
         batchSize === undefined

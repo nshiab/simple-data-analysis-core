@@ -17,6 +17,7 @@ export default async function readMutationRows(
   fillPage?: (rowCount: number) => string | undefined,
 ) {
   let lastCursorValue: DuckDBValue | undefined;
+  // Both reads share the date map to preserve timestamp microseconds.
   const dates = new WeakMap<Date, { millis: number; value: DuckDBValue }>();
   const convert = (value: DuckDBValue): unknown => {
     if (value instanceof DuckDBDateValue || value instanceof DuckDBTimestampValue) {
@@ -79,8 +80,6 @@ export default async function readMutationRows(
     }
     return value as DuckDBValue;
   };
-  // A page split across two reads needs a single date map so values from
-  // either read retain their original sub-millisecond precision.
   const rows: Record<string, unknown>[] = [];
   async function read(sql: string) {
     const result = await connection.run(sql);
