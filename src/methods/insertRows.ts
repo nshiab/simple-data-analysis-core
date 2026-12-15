@@ -98,8 +98,7 @@ async function stagingTypes(
     }
   }
 
-  // Widening an integer before assignment can change its spelling in VARCHAR
-  // or lose digits in DECIMAL. Only inspect the schema for mixed numbers.
+  // Converting integers to DOUBLE can alter VARCHAR and DECIMAL results.
   if (mixed.size > 0) {
     const destinations = await table.getTypes();
     for (const column of mixed) {
@@ -110,8 +109,7 @@ async function stagingTypes(
 }
 
 function stagingType(value: DuckDBValue): DuckDBType | undefined {
-  // Match the native binding's source types so DuckDB applies the same
-  // assignment casts.
+  // Match DuckDB's native binding types to preserve assignment casts.
   if (typeof value === "number") {
     if (!Number.isInteger(value)) return DOUBLE;
     if (value >= -2_147_483_648 && value <= 2_147_483_647) return INTEGER;
@@ -135,8 +133,7 @@ async function insertStaged(
   const staged = `__sda_insert_${crypto.randomUUID().replaceAll("-", "")}`;
   const relation = quoteIdentifier(staged);
   const columns = types.map((_, index) => `value_${index}`);
-  // All-null columns need a physical type for the appender. Project a SQL
-  // NULL so DuckDB assigns the destination type, regardless of that storage.
+  // All-null columns need a temporary storage type. Insert SQL NULL directly.
   const storage = types.map((type) => type ?? INTEGER);
   const projection = columns.map((column, i) => (types[i] === undefined ? "NULL" : column));
   await queryDB(
@@ -156,7 +153,7 @@ async function insertStaged(
         const batch: DuckDBValue[] = [];
         for (let row = start; row < end; row++) {
           const value = values[row * types.length + column];
-          // Native binding treats -0 as INTEGER 0, even in a mixed column.
+          // DuckDB binds -0 as INTEGER 0.
           batch.push(value === 0 ? 0 : value);
         }
         return batch;
