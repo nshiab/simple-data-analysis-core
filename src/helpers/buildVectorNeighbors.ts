@@ -1,3 +1,4 @@
+import { ensureConnectionExtension } from "./ensureExtension.ts";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import readScalarNumber from "./readScalarNumber.ts";
 import vectorDistanceExpression from "./vectorDistanceExpression.ts";
@@ -171,8 +172,8 @@ async function buildHnswCandidates(
   );
   try {
     if (settings?.singleThreaded) await connection.run("SET threads=1");
-    await connection.run(`INSTALL vss; LOAD vss;
-      CREATE OR REPLACE TEMP TABLE ${names.search} AS
+    await ensureConnectionExtension(connection, "vss", "HNSW neighbor search");
+    await connection.run(`CREATE OR REPLACE TEMP TABLE ${names.search} AS
       SELECT vertex,${searchVector}::FLOAT[${dimensions}] AS vec
       FROM ${names.rows} ORDER BY vertex;
       CREATE INDEX ${names.hnsw} ON ${names.search} USING HNSW(vec)

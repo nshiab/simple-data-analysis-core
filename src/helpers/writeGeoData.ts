@@ -1,3 +1,4 @@
+import ensureSpatial from "./ensureSpatial.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -30,6 +31,7 @@ export default async function writeGeoData(
   if (!types.some(([, type]) => type.toLowerCase().includes("geometry"))) {
     throw new Error("Table contains no geometry columns. Use writeData() instead.");
   }
+  if (fileExtension !== "geoparquet") await ensureSpatial(table, "writeGeoData()");
   createDirectory(file);
   if (fileExtension === "geojson" || fileExtension === "json") {
     const dateColumns =
@@ -214,7 +216,7 @@ function writeGeoDataQuery(
       source = `(SELECT * REPLACE (${formattedDates.join(", ")}) FROM ${source})`;
     }
 
-    return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true; COPY ${source} to '${cleanPath(file)}' WITH (FORMAT GDAL, DRIVER 'GeoJSON'${
+    return `COPY ${source} to '${cleanPath(file)}' WITH (FORMAT GDAL, DRIVER 'GeoJSON'${
       layerOptions.length > 0
         ? `, LAYER_CREATION_OPTIONS ('WRITE_NAME=NO', ${layerOptions
             .map((d) => `'${d}'`)
@@ -222,9 +224,7 @@ function writeGeoDataQuery(
         : ""
     })`;
   } else if (fileExtension === "shp") {
-    return `INSTALL spatial; LOAD spatial; SET geometry_always_xy = true; COPY ${quoteIdentifier(
-      table,
-    )} TO '${cleanPath(
+    return `COPY ${quoteIdentifier(table)} TO '${cleanPath(
       file,
     )}' WITH (FORMAT GDAL, DRIVER 'ESRI Shapefile', LAYER_CREATION_OPTIONS 'ENCODING=UTF-8')`;
   } else {

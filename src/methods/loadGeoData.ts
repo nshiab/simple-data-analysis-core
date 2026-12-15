@@ -1,3 +1,5 @@
+import ensureExtension from "../helpers/ensureExtension.ts";
+import ensureSpatial from "../helpers/ensureSpatial.ts";
 import { existsSync } from "node:fs";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import getExtension from "../helpers/getExtension.ts";
@@ -50,10 +52,9 @@ async function executeLoadGeoData(
     options.columns !== undefined && options.columns.length > 0
       ? options.columns.map(quoteIdentifier).join(", ")
       : "*";
-  let spatialSetup = simpleTable.sdb.spatialLoaded
-    ? ""
-    : "INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;";
-  const httpsSetup = file.toLowerCase().includes("http") ? " INSTALL https; LOAD https;" : "";
+  await ensureSpatial(simpleTable, "loadGeoData()");
+  if (/^(https?|s3):\/\//i.test(file))
+    await ensureExtension(simpleTable, "httpfs", { feature: "loadGeoData()" });
   const conditions = options.conditions ? ` WHERE ${options.conditions}` : "";
   const queryOptions = mergeOptions(simpleTable, {
     table: simpleTable.name,
@@ -80,13 +81,11 @@ async function executeLoadGeoData(
   if (options.toEPSG4326 && existsSync(file) && !conditions.includes(";")) {
     try {
       const types = extractTypes(
-        await queryDB(simpleTable, `${spatialSetup} DESCRIBE ${source}`, {
+        await queryDB(simpleTable, `DESCRIBE ${source}`, {
           ...queryOptions,
           returnData: true,
         }),
       );
-      spatialSetup = "";
-      simpleTable.sdb.spatialLoaded = true;
       if (types.geom?.startsWith("GEOMETRY('")) {
         if (types.geom !== "GEOMETRY('EPSG:4326')") {
           projected = reprojectSelect(`(${source}\n)`);
@@ -99,12 +98,7 @@ async function executeLoadGeoData(
       // report any error, or resolve the CRS after reading the rows.
     }
   }
-  await queryDB(
-    simpleTable,
-    `${spatialSetup}${httpsSetup} CREATE OR REPLACE TABLE ${table} AS ${projected};`,
-    queryOptions,
-  );
-  simpleTable.sdb.spatialLoaded = true;
+  await queryDB(simpleTable, `CREATE OR REPLACE TABLE ${table} AS ${projected};`, queryOptions);
 
   const mayIncludeOgcFid =
     options.columns === undefined ||

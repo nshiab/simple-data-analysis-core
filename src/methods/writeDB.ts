@@ -1,3 +1,4 @@
+import ensureExtension from "../helpers/ensureExtension.ts";
 import queryDbFile from "../helpers/queryDbFile.ts";
 import {
   existsSync,
@@ -53,7 +54,7 @@ export default async function writeDB(
   const indexes = getDbIndexes(sdb);
   await readDbMetadata(sdb, database);
   await prepareDbExtensions(sdb, database, indexes);
-  if (type === "sqlite") await queryDbFile(sdb, "INSTALL sqlite; LOAD sqlite;");
+  if (type === "sqlite") await ensureExtension(sdb, "sqlite", { feature: "writeDB()" });
   createDirectory(output);
   const directory = mkdtempSync(join(dirname(output), ".sda-export-"));
   const temporary = join(directory, "snapshot.db");

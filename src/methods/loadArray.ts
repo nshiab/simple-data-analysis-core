@@ -1,3 +1,4 @@
+import ensureSpatial from "../helpers/ensureSpatial.ts";
 import stringifyUnknown from "../helpers/stringifyUnknown.ts";
 import {
   arrayValue,
@@ -179,12 +180,7 @@ export async function executePreparedArray(simpleTable: SimpleTable, prepared: P
   const storageTypes = types.map((type) =>
     type.startsWith("GEOMETRY") || type === "JSON" ? "VARCHAR" : type,
   );
-  if (hasGeometry && !simpleTable.sdb.spatialLoaded) {
-    await simpleTable.sdb.customQuery(
-      "INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;",
-    );
-    simpleTable.sdb.spatialLoaded = true;
-  }
+  if (hasGeometry) await ensureSpatial(simpleTable, "loadArray()");
   try {
     await simpleTable.sdb.customQuery(
       `CREATE ${needsConversion ? "TEMP" : "OR REPLACE"} TABLE ${quoteIdentifier(staged)}(${keys

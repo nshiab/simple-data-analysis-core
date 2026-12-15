@@ -1,3 +1,4 @@
+import ensureExtension from "../helpers/ensureExtension.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import cleanPath from "../helpers/cleanPath.ts";
 import createDirectory from "../helpers/createDirectory.ts";
@@ -25,6 +26,8 @@ export default async function writeData(
     throw new Error("Table contains geometry columns. Use writeGeoData() instead.");
   }
 
+  if (extension === "sqlite")
+    await ensureExtension(simpleTable, "sqlite", { feature: "writeData()" });
   createDirectory(file);
 
   if (options.dataAsArrays) {
@@ -99,8 +102,7 @@ DETACH ${database};`;
       rmSync(file);
     }
     const database = quoteIdentifier("my_sqlite_db");
-    return `INSTALL sqlite; LOAD sqlite;
-    ATTACH '${cleanedFile}' AS ${database} (TYPE SQLITE);
+    return `ATTACH '${cleanedFile}' AS ${database} (TYPE SQLITE);
     CREATE TABLE ${database}.${quoteIdentifier(table)} AS SELECT * FROM ${quoteIdentifier(table)};
     DETACH ${database};`;
   } else {
