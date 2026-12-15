@@ -1,3 +1,4 @@
+import ensureExtension from "../helpers/ensureExtension.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import camelCase from "../helpers/camelCase.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -74,8 +75,9 @@ async function executeCreateVssIndex(
       column,
       options: indexOptions,
     };
+    await ensureExtension(simpleTable, "vss");
     await simpleTable.sdb.customQuery(
-      `INSTALL vss; LOAD vss;${
+      `${
         simpleTable.sdb.file !== ":memory:"
           ? "\nSET hnsw_enable_experimental_persistence=true;"
           : ""

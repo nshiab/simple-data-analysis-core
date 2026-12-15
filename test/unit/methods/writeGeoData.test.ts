@@ -12,6 +12,7 @@ import { tmpdir as nodeTmpdir } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
+import ensureExtension from "../../../src/helpers/ensureExtension.ts";
 import rewind, { isGeoObject, type GeoObject } from "../../../src/helpers/rewind.ts";
 
 const output = "./test/output/";
@@ -107,8 +108,8 @@ test("formats dates in the GeoJSON export without rewriting the source table", a
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable('precise "geodata"');
+    await ensureExtension(sdb, "spatial");
     await sdb.customQuery(`
-      INSTALL spatial; LOAD spatial;
       CREATE TABLE "precise ""geodata""" AS
       SELECT id, observed AS "observed ""at""",
         ST_Point(2, 1)::GEOMETRY('EPSG:4326') AS geom, day

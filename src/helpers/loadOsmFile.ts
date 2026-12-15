@@ -1,3 +1,5 @@
+import ensureExtension from "./ensureExtension.ts";
+import ensureSpatial from "./ensureSpatial.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import mergeOptions from "./mergeOptions.ts";
 import parseValue from "./parseValue.ts";
@@ -12,14 +14,11 @@ export default async function loadOsmFile(
     parameters: { [key: string]: unknown };
   },
 ): Promise<void> {
+  await ensureSpatial(table);
+  await ensureExtension(table, "osmium");
   await queryDB(
     table,
-    `INSTALL spatial;
-    LOAD spatial;
-    INSTALL osmium FROM community;
-    LOAD osmium;
-    SET geometry_always_xy = true;
-    CREATE OR REPLACE TABLE ${quoteIdentifier(table.name)} AS
+    `CREATE OR REPLACE TABLE ${quoteIdentifier(table.name)} AS
     SELECT * EXCLUDE (geometry),
       geometry::GEOMETRY('EPSG:4326') AS geom
     FROM osmium_read(${parseValue(file)});`,
@@ -29,5 +28,4 @@ export default async function loadOsmFile(
       parameters: context.parameters,
     }),
   );
-  table.sdb.spatialLoaded = true;
 }

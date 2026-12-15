@@ -1,3 +1,4 @@
+import ensureExtension from "./ensureExtension.ts";
 import { existsSync, renameSync, rmSync } from "node:fs";
 import type SimpleTable from "../class/SimpleTable.ts";
 import type { IndexDefinition } from "./indexDefinitions.ts";
@@ -70,7 +71,7 @@ export async function loadCacheDatabase(
   const cacheDatabase = quoteIdentifier(CACHE_DATABASE);
   const currentDatabase = quoteIdentifier(await getCurrentDatabase(table));
   if (geo) {
-    await table.sdb.customQuery("INSTALL spatial; LOAD spatial;");
+    await ensureExtension(table, "spatial");
   }
   await loadIndexExtensions(table, indexes);
   table.indexes = [];
@@ -105,15 +106,11 @@ async function getCurrentDatabase(table: SimpleTable): Promise<string> {
 }
 
 async function loadIndexExtensions(table: SimpleTable, indexes: IndexDefinition[]): Promise<void> {
-  const queries: string[] = [];
   if (indexes.some((index) => index.kind === "vss")) {
-    queries.push("INSTALL vss; LOAD vss;");
+    await ensureExtension(table, "vss");
   }
   if (indexes.some((index) => index.kind === "fts")) {
-    queries.push("INSTALL fts; LOAD fts;");
-  }
-  if (queries.length > 0) {
-    await table.sdb.customQuery(queries.join("\n"));
+    await ensureExtension(table, "fts");
   }
 }
 

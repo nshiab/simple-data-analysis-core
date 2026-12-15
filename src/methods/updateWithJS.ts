@@ -1,3 +1,4 @@
+import ensureSpatial from "../helpers/ensureSpatial.ts";
 import prepareGeometry from "../helpers/prepareGeometry.ts";
 import geometryFromJSON from "../helpers/geometryFromJSON.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
@@ -183,12 +184,7 @@ async function executeUpdateWithJS(
       const outputJSON = keys.filter(
         (key) => types[key] === "JSON" || (added && added.types[newKeys.indexOf(key)] === "JSON"),
       );
-      if (outputGeometry.length && !simpleTable.sdb.spatialLoaded) {
-        await simpleTable.sdb.customQuery(
-          "INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;",
-        );
-        simpleTable.sdb.spatialLoaded = true;
-      }
+      if (outputGeometry.length) await ensureSpatial(simpleTable);
       const geometryData = new Map(
         outputGeometry.map((key) => [
           key,
