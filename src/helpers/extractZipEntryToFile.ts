@@ -2,7 +2,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { open, rm, stat } from "node:fs/promises";
 import { Transform, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { createInflateRaw } from "node:zlib";
+import { crc32, createInflateRaw } from "node:zlib";
 
 /*
  * Adapted from the ZIP reader in @nshiab/journalism-web-scraping. This
@@ -15,7 +15,6 @@ const CENTRAL_DIRECTORY_ENTRY = 0x0201_4b50;
 const LOCAL_FILE_HEADER = 0x0403_4b50;
 const MAX_COMMENT_LENGTH = 0xffff;
 const MAX_END_RECORD_LENGTH = 22 + MAX_COMMENT_LENGTH;
-const CRC_TABLE = createCrcTable();
 
 type ZipEntry = {
   compressionMethod: number;
@@ -26,21 +25,15 @@ type ZipEntry = {
 };
 
 class ChecksumTransform extends Transform {
-  #crc = 0xffff_ffff;
+  crc32 = 0;
   size = 0;
-
-  get crc32(): number {
-    return (this.#crc ^ 0xffff_ffff) >>> 0;
-  }
 
   override _transform(
     chunk: Uint8Array,
     _encoding: BufferEncoding,
     callback: TransformCallback,
   ): void {
-    for (const byte of chunk) {
-      this.#crc = CRC_TABLE[(this.#crc ^ byte) & 0xff] ^ (this.#crc >>> 8);
-    }
+    this.crc32 = crc32(chunk, this.crc32);
     this.size += chunk.byteLength;
     callback(null, chunk);
   }
@@ -255,14 +248,4 @@ function assertRange(data: Uint8Array, offset: number, length: number, descripti
   if (offset < 0 || length < 0 || offset + length > data.byteLength) {
     throw new Error(`Invalid ZIP archive: truncated ${description}.`);
   }
-}
-
-function createCrcTable(): Uint32Array {
-  return Uint32Array.from({ length: 256 }, (_, index) => {
-    let value = index;
-    for (let bit = 0; bit < 8; bit++) {
-      value = (value >>> 1) ^ (0xedb8_8320 & -(value & 1));
-    }
-    return value >>> 0;
-  });
 }
