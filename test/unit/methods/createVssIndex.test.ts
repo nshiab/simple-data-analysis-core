@@ -29,7 +29,7 @@ test("should successfully create a VSS index", async () => {
       kind: "vss",
       name: "vss_cosine_index_table1",
       column: "embedding",
-      options: { efSearch: 256 },
+      options: { efSearch: 512 },
     },
   ]);
 });
@@ -93,7 +93,7 @@ test("should recreate the index with new options when overwrite is true", async 
       .createVssIndex("embedding", { M: 16 })
       .run();
     expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
-      { index_name: "vss_cosine_index_table1", m: "16", ef: "256" },
+      { index_name: "vss_cosine_index_table1", m: "16", ef: "512" },
     ]);
 
     await table.createVssIndex("embedding", { overwrite: true, M: 32, efSearch: 64 }).run();
