@@ -29,7 +29,7 @@ test("should successfully create a VSS index", async () => {
       kind: "vss",
       name: "vss_cosine_index_table1",
       column: "embedding",
-      options: {},
+      options: { efSearch: 256 },
     },
   ]);
 });
@@ -78,7 +78,8 @@ test("should recreate the index with new options when overwrite is true", async 
   try {
     const table = sdb.newTable();
     const catalog = String.raw`
-      SELECT index_name, regexp_extract(sql, '\bM\s*=\s*(\d+)', 1, 'i') AS m
+      SELECT index_name, regexp_extract(sql, '\bM\s*=\s*(\d+)', 1, 'i') AS m,
+        regexp_extract(sql, '\bef_search\s*=\s*(\d+)', 1, 'i') AS ef
       FROM duckdb_indexes()`;
 
     await table
@@ -92,20 +93,21 @@ test("should recreate the index with new options when overwrite is true", async 
       .createVssIndex("embedding", { M: 16 })
       .run();
     expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
-      { index_name: "vss_cosine_index_table1", m: "16" },
+      { index_name: "vss_cosine_index_table1", m: "16", ef: "256" },
     ]);
 
-    await table.createVssIndex("embedding", { overwrite: true, M: 32 }).run();
+    await table.createVssIndex("embedding", { overwrite: true, M: 32, efSearch: 64 }).run();
+    await table.createVssIndex("embedding").run();
 
     expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
-      { index_name: "vss_cosine_index_table1", m: "32" },
+      { index_name: "vss_cosine_index_table1", m: "32", ef: "64" },
     ]);
     expect(table.indexes).toStrictEqual([
       {
         kind: "vss",
         name: "vss_cosine_index_table1",
         column: "embedding",
-        options: { M: 32 },
+        options: { M: 32, efSearch: 64 },
       },
     ]);
   } finally {

@@ -1151,7 +1151,7 @@ export default class SimpleTable extends Simple {
    * // Create index with custom HNSW parameters for higher accuracy
    * await table.createVssIndex("embedding_column", {
    *   efConstruction: 256,
-   *   efSearch: 128,
+   *   efSearch: 512,
    *   M: 32,
    * }).log();
    * ```
@@ -1160,7 +1160,7 @@ export default class SimpleTable extends Simple {
    * @param options.overwrite - If `true`, drops and recreates the index even if it already exists. Defaults to `false`.
    * @param options.verbose - If `true`, logs VSS index creation status. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
-   * @param options.efSearch - The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
+   * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 256 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @returns The table, so methods can be chained.
    * @category Vector Search
