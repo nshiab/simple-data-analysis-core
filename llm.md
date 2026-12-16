@@ -1,4 +1,4 @@
-**Simple Data Analysis Core v2.1.34**
+**Simple Data Analysis Core v2.1.35**
 
 ***
 
@@ -13349,7 +13349,7 @@ The number of candidate vertices to consider during index construction. Higher v
 
 `number`
 
-The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
+The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
 
 ###### M?
 
@@ -13404,7 +13404,7 @@ await table.createVssIndex("embedding_column", {
 // Create index with custom HNSW parameters for higher accuracy
 await table.createVssIndex("embedding_column", {
   efConstruction: 256,
-  efSearch: 128,
+  efSearch: 1024,
   M: 32,
 }).log();
 ```
