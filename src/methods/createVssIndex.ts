@@ -63,9 +63,7 @@ async function executeCreateVssIndex(
     if (options.efConstruction !== undefined) {
       indexOptions.efConstruction = options.efConstruction;
     }
-    if (options.efSearch !== undefined) {
-      indexOptions.efSearch = options.efSearch;
-    }
+    indexOptions.efSearch = options.efSearch ?? 512;
     if (options.M !== undefined) {
       indexOptions.M = options.M;
     }
