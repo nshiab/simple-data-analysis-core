@@ -10,7 +10,7 @@
 
 Defined in: [src/class/SimpleTable.ts:9024](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9024)
 
-Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
+Simplifies polygons and multipolygons independently in each row, preserving their geometry types. Shared boundaries between rows may no longer align.
 
 ## Parameters
 

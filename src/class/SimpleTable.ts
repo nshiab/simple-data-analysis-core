@@ -9001,7 +9001,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
+   * Simplifies polygons and multipolygons independently in each row, preserving their geometry types. Shared boundaries between rows may no longer align.
    *
    * @example
    * ```ts
