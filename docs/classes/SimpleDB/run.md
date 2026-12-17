@@ -8,7 +8,7 @@
 
 > **run**(): `Promise`\<[`SimpleDB`](../SimpleDB.md)\<[`SimpleTable`](../SimpleTable.md)\>\>
 
-Defined in: src/class/SimpleDB.ts:1004
+Defined in: [src/class/SimpleDB.ts:1004](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleDB.ts#L1004)
 
 Executes all queued methods across every table in the database. Sync
 builder methods (like `filter()` or `convert()`) only queue their

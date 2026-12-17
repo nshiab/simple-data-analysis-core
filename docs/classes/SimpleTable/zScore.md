@@ -8,7 +8,7 @@
 
 > **zScore**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:7146
+Defined in: [src/class/SimpleTable.ts:7137](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7137)
 
 Computes the Z-score for values in a specified column.
 

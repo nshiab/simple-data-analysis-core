@@ -8,7 +8,7 @@
 
 > **cleanColumnNames**(): `this`
 
-Defined in: src/class/SimpleTable.ts:2437
+Defined in: [src/class/SimpleTable.ts:2438](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2438)
 
 Cleans column names by removing non-alphanumeric characters and formatting them to camel case.
 

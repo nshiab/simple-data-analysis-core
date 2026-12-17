@@ -18,6 +18,7 @@ Combined API reference for `@nshiab/simple-data-analysis-core` and its `/helpers
 
 - [SDAError](classes/SDAError.md)
 - [SimpleDB](classes/SimpleDB.md)
+- [assertNewColumns](functions/assertNewColumns.md)
 - [createDirectory](functions/createDirectory.md)
 - [ensureExtension](functions/ensureExtension.md)
 - [formatNumber](functions/formatNumber.md)

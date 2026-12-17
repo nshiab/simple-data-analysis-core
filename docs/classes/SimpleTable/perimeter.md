@@ -8,7 +8,7 @@
 
 > **perimeter**(`newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:8754
+Defined in: [src/class/SimpleTable.ts:8745](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8745)
 
 Computes the perimeter of polygon geometries in meters (`"m"`) or optionally kilometers (`"km"`).
 The input geometry is assumed to be in EPSG:4326 (WGS84).

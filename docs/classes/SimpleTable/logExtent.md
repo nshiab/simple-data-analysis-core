@@ -8,7 +8,7 @@
 
 > **logExtent**(`column`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: src/class/SimpleTable.ts:9960
+Defined in: [src/class/SimpleTable.ts:9951](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9951)
 
 Logs the extent (minimum and maximum values) of a numeric column to the console.
 

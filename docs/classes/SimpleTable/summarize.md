@@ -8,7 +8,7 @@
 
 > **summarize**(`options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:6710
+Defined in: [src/class/SimpleTable.ts:6701](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L6701)
 
 Creates a summary table from selected columns, optionally grouped by other columns.
 This method allows you to aggregate data, calculate statistics (e.g., count,

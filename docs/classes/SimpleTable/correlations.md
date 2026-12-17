@@ -8,7 +8,7 @@
 
 > **correlations**(`options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:7019
+Defined in: [src/class/SimpleTable.ts:7010](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7010)
 
 Calculates correlations between columns. If no `x` and `y` columns are specified, the method computes the correlations for all numeric column combinations.
 Note that correlation is symmetrical: the correlation of `x` with `y` is the same as `y` with `x`.

@@ -8,6 +8,7 @@
 - [SDAError](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/classes/SDAError.md): SDAError class
 - [SimpleDB](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/classes/SimpleDB.md): SimpleDB class
 - [SimpleTable](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/classes/SimpleTable.md): SimpleTable class
+- [assertNewColumns](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/functions/assertNewColumns.md): assertNewColumns function
 - [createDirectory](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/functions/createDirectory.md): createDirectory function
 - [ensureExtension](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/functions/ensureExtension.md): ensureExtension function
 - [formatNumber](https://raw.githubusercontent.com/nshiab/simple-data-analysis-core/v2.1.35/docs/functions/formatNumber.md): formatNumber function

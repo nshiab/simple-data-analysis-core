@@ -8,7 +8,7 @@
 
 > **ensureExtension**(`simple`, `name`, `options?`): `Promise`\<`void`\>
 
-Defined in: src/helpers/ensureExtension.ts:33
+Defined in: [src/helpers/ensureExtension.ts:33](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/helpers/ensureExtension.ts#L33)
 
 Installs and loads an extension once per connection. Concurrent calls share the same request.
 

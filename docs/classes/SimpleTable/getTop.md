@@ -8,7 +8,7 @@
 
 > **getTop**(`count`, `options?`): `Promise`\<`object`[]\>
 
-Defined in: src/class/SimpleTable.ts:8081
+Defined in: [src/class/SimpleTable.ts:8072](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8072)
 
 Returns the top `n` rows of the table, optionally filtered by SQL conditions.
 With the default `SimpleDB.expressionSyntax: "js"`, conditions support JavaScript-style operators (`&&`, `||`, `===`, `!==`). Set `expressionSyntax: "sql"` for unchanged SQL.

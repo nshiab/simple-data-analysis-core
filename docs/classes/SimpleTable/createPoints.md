@@ -8,7 +8,7 @@
 
 > **createPoints**(`latColumn`, `lonColumn`, `newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:8374
+Defined in: [src/class/SimpleTable.ts:8365](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8365)
 
 Creates point geometries from latitude (y) and longitude (x) columns.
 

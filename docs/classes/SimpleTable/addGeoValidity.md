@@ -8,7 +8,7 @@
 
 > **addGeoValidity**(`newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:8405
+Defined in: [src/class/SimpleTable.ts:8396](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8396)
 
 Adds a column with boolean values indicating the validity of geometries.
 

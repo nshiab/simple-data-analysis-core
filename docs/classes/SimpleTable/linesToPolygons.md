@@ -8,7 +8,7 @@
 
 > **linesToPolygons**(`column?`): `this`
 
-Defined in: src/class/SimpleTable.ts:9269
+Defined in: [src/class/SimpleTable.ts:9260](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9260)
 
 Transforms closed linestring geometries into polygon geometries.
 
