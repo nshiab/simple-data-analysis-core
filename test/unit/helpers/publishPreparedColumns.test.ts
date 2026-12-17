@@ -20,12 +20,14 @@ test("publishPreparedColumns reports an index recreation failure", async () => {
       { method: "testPublication()" },
     );
     try {
+      // Simulate an invalid prepared snapshot so restoring the unique index fails.
+      await sdb.customQuery(`UPDATE "${prepared.relation}" SET id = 0`);
       await assertRejects(
         () =>
           publishPreparedColumns(table, prepared, {
             method: "testPublication()",
             parameters: null,
-            outputs: [{ name: "id", expression: "0", replace: "id" }],
+            outputs: [{ name: "score", expression: "0" }],
           }),
         Error,
         "Data contains duplicates on indexed column(s)",
@@ -45,7 +47,7 @@ test("publishPreparedColumns reports an index recreation failure", async () => {
   }
 });
 
-test("publishPreparedColumns rejects a replacement whose output name would be ignored", async () => {
+test("publishPreparedColumns rejects an output that would replace a source", async () => {
   const sdb = new SimpleDB();
   try {
     await sdb.customQuery(`CREATE TABLE source AS SELECT
@@ -63,16 +65,10 @@ test("publishPreparedColumns rejects a replacement whose output name would be ig
           publishPreparedColumns(table, prepared, {
             method: "testPublication()",
             parameters: null,
-            outputs: [
-              {
-                name: "scaled",
-                expression: "[0]::DOUBLE[1]",
-                replace: "features",
-              },
-            ],
+            outputs: [{ name: "FEATURES", expression: "[0]::DOUBLE[1]" }],
           }),
         Error,
-        "must match its replacement column",
+        'testPublication() the column "FEATURES" already exists',
       );
     } finally {
       await prepared.cleanup();

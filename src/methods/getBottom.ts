@@ -14,12 +14,8 @@ export default async function getBottom(
 ) {
   const queryResult = await queryDB(
     simpleTable,
-    `WITH "numberedRowsForGetBottom" AS (
-                SELECT *, row_number() OVER () as "rowNumberForGetBottom" FROM ${quoteIdentifier(
-                  simpleTable.name,
-                )}${options.conditions ? ` WHERE ${options.conditions}` : ""}
-            )
-            SELECT * FROM "numberedRowsForGetBottom" ORDER BY "rowNumberForGetBottom" DESC LIMIT ${count};`,
+    `SELECT * FROM ${quoteIdentifier(simpleTable.name)}${options.conditions ? ` WHERE ${options.conditions}` : ""}
+     ORDER BY row_number() OVER () DESC LIMIT ${count};`,
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       returnData: true,
@@ -32,11 +28,5 @@ export default async function getBottom(
     throw new Error("The query did not return a result.");
   }
 
-  const rowsRaw = queryResult.map((d) => {
-    delete d.rowNumberForGetBottom;
-    return d;
-  });
-  const rows = options.originalOrder ? rowsRaw.reverse() : rowsRaw;
-
-  return rows;
+  return options.originalOrder ? queryResult.reverse() : queryResult;
 }

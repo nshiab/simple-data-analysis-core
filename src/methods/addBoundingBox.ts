@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -18,6 +19,7 @@ export default function addBoundingBox(
     needsSchema: true,
     needsSpatial: true,
     buildSelect: (input, types) => {
+      assertNewColumns(types, ["minLon", "minLat", "maxLon", "maxLat"], "addBoundingBox()");
       const column =
         options.column ?? findGeoColumnFromSchema(types, "addBoundingBox()", simpleTable.name);
       const round = (expression: string) =>

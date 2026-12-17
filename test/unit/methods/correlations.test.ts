@@ -204,3 +204,18 @@ test("should give the correlation between two specific columns and with a catego
 
   await sdb.close();
 });
+
+test.each([true, false])(
+  "rejects a grouping name that matches a result column (outputTable: %s)",
+  async (outputTable) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ x: 1, y: 2, CORR: "A" }]);
+      await expect(table.correlations({ by: "CORR", outputTable }).run()).rejects.toThrow(
+        'correlations() the column "corr" already exists',
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);

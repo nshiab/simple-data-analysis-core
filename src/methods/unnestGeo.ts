@@ -12,10 +12,10 @@ export default function unnestGeo(simpleTable: SimpleTable, column?: string) {
     needsSpatial: true,
     buildSelect: (input, types) => {
       const col = column ?? findGeoColumnFromSchema(types, "unnestGeo()", simpleTable.name);
-      // The recursive UNNEST adds a path column, removed by the outer SELECT.
-      return `SELECT * EXCLUDE(path) FROM (SELECT * EXCLUDE(${quoteIdentifier(
-        col,
-      )}), UNNEST(ST_Dump(${quoteIdentifier(col)}), recursive := TRUE) FROM ${input})`;
+      // Select only the dumped geometry so the struct's path and geom fields
+      // never become columns alongside the user's own fields.
+      const geometry = quoteIdentifier(col);
+      return `SELECT * REPLACE ((UNNEST(ST_Dump(${geometry}))).geom AS ${geometry}) FROM ${input}`;
     },
   });
 }

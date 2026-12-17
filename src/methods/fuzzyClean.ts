@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import { DuckDBListValue } from "@duckdb/node-api";
 import type SimpleTable from "../class/SimpleTable.ts";
@@ -41,6 +42,7 @@ async function executeFuzzyClean(
     prefilterPrefixLength?: number;
   } = {},
 ): Promise<void> {
+  assertNewColumns(await table.getTypes(), [newColumn], "fuzzyClean()");
   const method = options.method ?? "ratio";
   const strategy = options.strategy ?? "mostCommon";
   const { scoreExpression, condition } = buildFuzzyMatchSql(
@@ -81,23 +83,14 @@ async function executeFuzzyClean(
     { ...queryOptions, returnData: true },
   )) as FuzzyPair[] | null;
 
-  const pairs = pairsData ?? [];
-  if (pairs.length === 0) {
-    if (newColumn !== column) {
-      await queryDB(
-        table,
-        `ALTER TABLE ${quoteIdentifier(table.name)} ADD ${quoteIdentifier(newColumn)} VARCHAR;
-         UPDATE ${quoteIdentifier(table.name)}
-           SET ${quoteIdentifier(newColumn)} = ${quoteIdentifier(column)};`,
-        queryOptions,
-      );
-    }
+  const copy = `ALTER TABLE ${quoteIdentifier(table.name)} ADD ${quoteIdentifier(newColumn)} VARCHAR;
+    UPDATE ${quoteIdentifier(table.name)}
+      SET ${quoteIdentifier(newColumn)} = ${quoteIdentifier(column)};`;
+  const replacement = selectFuzzyReplacements(pairsData ?? [], strategy);
+  if (replacement.size === 0) {
+    await queryDB(table, copy, queryOptions);
     return;
   }
-
-  const replacement = selectFuzzyReplacements(pairs, strategy);
-
-  if (replacement.size === 0) return;
 
   // Two bound lists keep the SQL and parameter count fixed as the mapping
   // grows. Side-by-side UNNEST zips the equally sized lists into mapping rows,
@@ -110,21 +103,12 @@ async function executeFuzzyClean(
     SELECT UNNEST(?::VARCHAR[]), UNNEST(?::VARCHAR[])
   )`;
 
-  const query =
-    newColumn !== column
-      ? `ALTER TABLE ${quoteIdentifier(table.name)} ADD ${quoteIdentifier(newColumn)} VARCHAR;
-       UPDATE ${quoteIdentifier(table.name)}
-         SET ${quoteIdentifier(newColumn)} = ${quoteIdentifier(column)};
+  const query = `${copy}
        ${mapping}
        UPDATE ${quoteIdentifier(table.name)}
          SET ${quoteIdentifier(newColumn)} = m.canonical
          FROM mapping m
-         WHERE ${quoteIdentifier(table.name)}.${quoteIdentifier(newColumn)} = m.original`
-      : `${mapping}
-       UPDATE ${quoteIdentifier(table.name)}
-         SET ${quoteIdentifier(column)} = m.canonical
-         FROM mapping m
-         WHERE ${quoteIdentifier(table.name)}.${quoteIdentifier(column)} = m.original`;
+         WHERE ${quoteIdentifier(table.name)}.${quoteIdentifier(newColumn)} = m.original`;
 
   await queryDB(
     table,

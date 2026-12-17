@@ -16,9 +16,7 @@ export default function longer(
     parameters: { columns, namesTo, valuesTo },
     needsSchema: true,
     buildSelect: (input, schema) => {
-      // The pivoted columns are consumed by UNPIVOT and don't appear in the
-      // output, so namesTo/valuesTo may reuse one of those names.
-      assertNewColumns(schema, [namesTo, valuesTo], "longer()", columns);
+      assertNewColumns(schema, [namesTo, valuesTo], "longer()");
 
       return `SELECT * FROM (
             FROM ${input} UNPIVOT INCLUDE NULLS (

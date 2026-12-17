@@ -92,3 +92,13 @@ test("should return all pairs of rows in a new table with a specific name", asyn
   ]);
   await sdb.close();
 });
+
+test("crossJoin() rejects names that differ only by ASCII case", async () => {
+  const sdb = new SimpleDB();
+  const left = sdb.newTable().loadArray([{ id: 1 }]);
+  const right = sdb.newTable().loadArray([{ ID: 2 }]);
+  await expect(left.crossJoin(right).run()).rejects.toThrow(
+    'crossJoin() the column "ID" already exists',
+  );
+  await sdb.close();
+});

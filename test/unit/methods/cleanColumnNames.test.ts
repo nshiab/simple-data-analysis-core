@@ -18,3 +18,15 @@ test("should clean column names", async () => {
   ]);
   await sdb.close();
 });
+
+test("rejects columns that would have the same cleaned name", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ "First Name": "A", first_name: "B" }]);
+    await expect(table.cleanColumnNames().run()).rejects.toThrow(
+      'cleanColumnNames() the column "firstName" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});

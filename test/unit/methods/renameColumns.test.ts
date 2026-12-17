@@ -102,3 +102,71 @@ test("should change the name of a column with $ in its name", async () => {
 
   await sdb.close();
 });
+
+test.each([true, false])("rejects rename collisions even with strict: %s", async (strict) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ a: 1, b: 2 }]);
+    await expect(table.renameColumns({ a: "B" }, { strict }).run()).rejects.toThrow(
+      'renameColumns() the column "B" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("rejects duplicate targets after an earlier rename", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ a: 1, b: 2 }])
+      .renameColumns({ a: "first" });
+    await expect(table.renameColumns({ first: "total", b: "TOTAL" }).run()).rejects.toThrow(
+      'renameColumns() the column "TOTAL" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("validates only names that coexist after simultaneous renames", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ a: 1, b: 2, id: 3 }]);
+    expect(
+      await table
+        .renameColumns({ a: "b", b: "a", id: "ID", absent: "b" }, { strict: false })
+        .getData(),
+    ).toEqual([{ a: 2, b: 1, ID: 3 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("rejects two renames of the same source even when casing differs", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1 }]);
+    await expect(table.renameColumns({ id: "a", ID: "b" }).run()).rejects.toThrow(
+      'renameColumns() the column "ID" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each(["constructor", "__proto__"])(
+  "rejects a missing inherited source name %s",
+  async (name) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ id: 1 }]);
+      await expect(table.renameColumns({ [name]: "newId" }).run()).rejects.toThrow(
+        `the column "${name}" does not exist`,
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);

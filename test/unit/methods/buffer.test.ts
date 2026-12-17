@@ -2565,37 +2565,25 @@ test("should create a buffer from polygons", async () => {
   await sdb.close();
 });
 
-test("buffer() should overwrite existing column", async () => {
+test("buffer() should reject overwriting an existing column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadGeoData("test/geodata/files/CanadianProvincesAndTerritories.json");
-  // Add a column to overwrite
   table.addColumn("buff", "string", "'old'");
 
-  // This should now succeed and overwrite "buff"
-  table.buffer("buff", 10, { column: "geom" });
-
-  const types = await table.getTypes();
-  expect(types.buff).toStrictEqual("GEOMETRY('EPSG:4326')");
+  table.buffer("BUFF", 10, { column: "geom" });
+  await expect(table.run()).rejects.toThrow('buffer() the column "BUFF" already exists');
 
   await sdb.close();
 });
 
-test("buffer() should overwrite the source geometry column", async () => {
+test("buffer() should reject overwriting the source geometry column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadGeoData("test/geodata/files/CanadianProvincesAndTerritories.json");
 
   table.buffer("geom", 10, { column: "geom" });
-
-  const types = await table.getTypes();
-  expect(types.geom).toStrictEqual("GEOMETRY('EPSG:4326')");
-
-  const data = await table.getGeoData({ column: "geom" });
-  expect(data.features.length).toStrictEqual(13);
-  expect((data.features[0] as { geometry: { type: string } }).geometry.type).toStrictEqual(
-    "Polygon",
-  );
+  await expect(table.run()).rejects.toThrow('buffer() the column "geom" already exists');
 
   await sdb.close();
 });

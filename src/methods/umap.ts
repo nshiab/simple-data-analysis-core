@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import queueOp from "../helpers/queueOp.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
@@ -38,10 +39,7 @@ async function execute(table: SimpleTable, columns: string | string[], options: 
   if (!["euclidean", "cosine"].includes(metric)) {
     throw new Error("metric must be euclidean or cosine.");
   }
-  const sourceColumns = await table.getColumns();
-  if (sourceColumns.some((c) => ["umapx", "umapy"].includes(c.toLowerCase()))) {
-    throw new Error("UMAP output columns umapX and umapY must not already exist.");
-  }
+  assertNewColumns(await table.getTypes(), ["umapX", "umapY"], "umap()");
 
   const connection = table.connection!;
   const [sourceOid, sourceTemporary] =

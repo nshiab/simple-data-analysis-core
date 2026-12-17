@@ -214,3 +214,19 @@ for (const [json, vector, geometry] of [
     }
   });
 }
+
+test("checks the current schema even on empty tables and permits explicit removal", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1, label: "item" }]);
+    await expect(table.filter("FALSE").addColumn("ID", "integer", "1").run()).rejects.toThrow(
+      'addColumn() the column "ID" already exists',
+    );
+    const fresh = sdb.newTable().loadArray([{ id: 1, label: "item" }]);
+    expect(await fresh.removeColumns("id").addColumn("ID", "integer", "2").getData()).toStrictEqual(
+      [{ label: "item", ID: 2 }],
+    );
+  } finally {
+    await sdb.close();
+  }
+});

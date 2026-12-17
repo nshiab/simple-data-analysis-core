@@ -313,3 +313,14 @@ test("column generation writes typed null batches and reordered numeric column n
     await sdb.close();
   }
 });
+
+test("uses DuckDB ASCII folding for generated and existing names", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1, Ä: 10, value: 0 }]);
+    await updateColumnsWithJS(table, ["id"], ["ä", "VALUE"], async () => [{ ä: 20, VALUE: 42 }]);
+    expect(await table.getData()).toStrictEqual([{ id: 1, Ä: 10, ä: 20, value: 42 }]);
+  } finally {
+    await sdb.close();
+  }
+});

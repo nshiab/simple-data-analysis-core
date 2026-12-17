@@ -16,10 +16,11 @@ test("should load RapidFuzz once before computing fuzzy pairs", async () => {
 
     const data = await table
       .insertRows([{ name: "Alice" }, { name: "Alicee" }])
-      .fuzzyClean("name", "name", 80, { strategy: "shortestString" })
-      .fuzzyClean("name", "name", 80)
+      .fuzzyClean("name", "shortest", 80, { strategy: "shortestString" })
+      .fuzzyClean("shortest", "canonical", 80)
+      .selectColumns(["canonical"])
       .getData();
-    expect(data).toStrictEqual([{ name: "Alice" }, { name: "Alice" }]);
+    expect(data).toStrictEqual([{ canonical: "Alice" }, { canonical: "Alice" }]);
 
     const isSetup = (query: string) => /INSTALL (?:AND LOAD )?rapidfuzz/.test(query);
     const isScoring = (query: string) => query.includes("WITH uniques AS");
@@ -82,7 +83,7 @@ test("should bind replacement mapping values", async () => {
   };
 
   table.insertRows([{ name: marker }, { name: marker }, { name: "OConnor" }]);
-  table.fuzzyClean("name", "name", 80);
+  table.fuzzyClean("name", "canonical", 80);
   await table.getData();
 
   expect(mappingSQL.includes(marker)).toStrictEqual(false);
@@ -94,7 +95,7 @@ test("should bind replacement mapping values", async () => {
   await sdb.close();
 });
 
-test("should normalize strings in-place with mostCommon strategy", async () => {
+test("should normalize strings with mostCommon strategy", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.insertRows([
@@ -107,18 +108,18 @@ test("should normalize strings in-place with mostCommon strategy", async () => {
     { city: "Pariss" },
   ]);
 
-  table.fuzzyClean("city", "city", 80);
+  table.fuzzyClean("city", "canonical", 80);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   expect(data).toStrictEqual([
-    { city: "New York" },
-    { city: "New York" },
-    { city: "New York" },
-    { city: "New York" },
-    { city: "Paris" },
-    { city: "Paris" },
-    { city: "Paris" },
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: "Paris" },
+    { canonical: "Paris" },
+    { canonical: "Paris" },
   ]);
 
   await sdb.close();
@@ -134,15 +135,15 @@ test("should keep the longest string in each cluster when strategy is 'longestSt
     { city: "Pariss" },
   ]);
 
-  table.fuzzyClean("city", "city", 80, { strategy: "longestString" });
+  table.fuzzyClean("city", "canonical", 80, { strategy: "longestString" });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   expect(data).toStrictEqual([
-    { city: "New Yorkk" },
-    { city: "New Yorkk" },
-    { city: "Pariss" },
-    { city: "Pariss" },
+    { canonical: "New Yorkk" },
+    { canonical: "New Yorkk" },
+    { canonical: "Pariss" },
+    { canonical: "Pariss" },
   ]);
 
   await sdb.close();
@@ -158,15 +159,15 @@ test("should keep the shortest string in each cluster when strategy is 'shortest
     { city: "Pariss" },
   ]);
 
-  table.fuzzyClean("city", "city", 80, { strategy: "shortestString" });
+  table.fuzzyClean("city", "canonical", 80, { strategy: "shortestString" });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   expect(data).toStrictEqual([
-    { city: "New York" },
-    { city: "New York" },
-    { city: "Paris" },
-    { city: "Paris" },
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: "Paris" },
+    { canonical: "Paris" },
   ]);
 
   await sdb.close();
@@ -178,14 +179,18 @@ test("should keep the most central string when strategy is 'mostCentral'", async
   // "Alice" has the highest *total* similarity to all other cluster members.
   table.insertRows([{ name: "Alice" }, { name: "Alicee" }, { name: "Alce" }]);
 
-  table.fuzzyClean("name", "name", 70, {
+  table.fuzzyClean("name", "canonical", 70, {
     strategy: "mostCentral",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   // "Alice" has the highest combined similarity to "Alicee" and "Alce"
-  expect(data).toStrictEqual([{ name: "Alice" }, { name: "Alice" }, { name: "Alice" }]);
+  expect(data).toStrictEqual([
+    { canonical: "Alice" },
+    { canonical: "Alice" },
+    { canonical: "Alice" },
+  ]);
 
   await sdb.close();
 });
@@ -199,13 +204,17 @@ test("should keep the string with the highest single pairwise score when strateg
   // sum tie-break: Alice=91+89=180 > Alicee=91+80=171 — Alice wins.
   table.insertRows([{ name: "Alice" }, { name: "Alicee" }, { name: "Alce" }]);
 
-  table.fuzzyClean("name", "name", 70, {
+  table.fuzzyClean("name", "canonical", 70, {
     strategy: "maxScore",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ name: "Alice" }, { name: "Alice" }, { name: "Alice" }]);
+  expect(data).toStrictEqual([
+    { canonical: "Alice" },
+    { canonical: "Alice" },
+    { canonical: "Alice" },
+  ]);
 
   await sdb.close();
 });
@@ -239,11 +248,15 @@ test("should not change any values when all strings are already unique and below
   const table = sdb.newTable();
   table.insertRows([{ country: "Canada" }, { country: "Germany" }, { country: "Japan" }]);
 
-  table.fuzzyClean("country", "country", 90);
+  table.fuzzyClean("country", "canonical", 90);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ country: "Canada" }, { country: "Germany" }, { country: "Japan" }]);
+  expect(data).toStrictEqual([
+    { canonical: "Canada" },
+    { canonical: "Germany" },
+    { canonical: "Japan" },
+  ]);
 
   await sdb.close();
 });
@@ -253,12 +266,16 @@ test("should ignore NULL values and leave them unchanged", async () => {
   const table = sdb.newTable();
   table.insertRows([{ city: "New York" }, { city: "New Yorkk" }, { city: null }]);
 
-  table.fuzzyClean("city", "city", 80);
+  table.fuzzyClean("city", "canonical", 80);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   // Both counts are equal — alphabetical tie-break picks "New York" over "New Yorkk"
-  expect(data).toStrictEqual([{ city: "New York" }, { city: "New York" }, { city: null }]);
+  expect(data).toStrictEqual([
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: null },
+  ]);
 
   await sdb.close();
 });
@@ -288,9 +305,9 @@ test("should normalize multiple clusters across a larger dataset", async () => {
     { brand: "Soni" },
   ]);
 
-  table.fuzzyClean("brand", "brand", 80);
+  table.fuzzyClean("brand", "canonical", 80);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   // "Apple" (count=2) wins over "Applee" and "Aple"
   // "Samsung" (count=2) wins over "Samsungg" and "Samsng"
@@ -299,25 +316,25 @@ test("should normalize multiple clusters across a larger dataset", async () => {
   // "Sony" (count=2) wins over "Sonny"
   // "Soni" scores ~75% vs "Sony" — below threshold, stays unchanged
   expect(data).toStrictEqual([
-    { brand: "Apple" },
-    { brand: "Apple" },
-    { brand: "Apple" },
-    { brand: "Apple" },
-    { brand: "Samsung" },
-    { brand: "Samsung" },
-    { brand: "Samsung" },
-    { brand: "Samsung" },
-    { brand: "Google" },
-    { brand: "Google" },
-    { brand: "Google" },
-    { brand: "Google" },
-    { brand: "Microsoft" },
-    { brand: "Microsoft" },
-    { brand: "Microsoft" },
-    { brand: "Sony" },
-    { brand: "Sony" },
-    { brand: "Sony" },
-    { brand: "Soni" },
+    { canonical: "Apple" },
+    { canonical: "Apple" },
+    { canonical: "Apple" },
+    { canonical: "Apple" },
+    { canonical: "Samsung" },
+    { canonical: "Samsung" },
+    { canonical: "Samsung" },
+    { canonical: "Samsung" },
+    { canonical: "Google" },
+    { canonical: "Google" },
+    { canonical: "Google" },
+    { canonical: "Google" },
+    { canonical: "Microsoft" },
+    { canonical: "Microsoft" },
+    { canonical: "Microsoft" },
+    { canonical: "Sony" },
+    { canonical: "Sony" },
+    { canonical: "Sony" },
+    { canonical: "Soni" },
   ]);
 
   await sdb.close();
@@ -331,11 +348,15 @@ test("should break ties by score when strategy is 'mostCommon' and counts are eq
   // Alphabetically "mause" < "moose" < "mouse", so score must win over alphabetical.
   table.insertRows([{ word: "mouse" }, { word: "moose" }, { word: "mause" }]);
 
-  table.fuzzyClean("word", "word", 60);
+  table.fuzzyClean("word", "canonical", 60);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "mouse" }, { word: "mouse" }, { word: "mouse" }]);
+  expect(data).toStrictEqual([
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+  ]);
 
   await sdb.close();
 });
@@ -347,13 +368,17 @@ test("should break ties by score when strategy is 'longestString' and lengths ar
   // so score must be checked before alphabetical.
   table.insertRows([{ word: "mouse" }, { word: "moose" }, { word: "mause" }]);
 
-  table.fuzzyClean("word", "word", 60, {
+  table.fuzzyClean("word", "canonical", 60, {
     strategy: "longestString",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "mouse" }, { word: "mouse" }, { word: "mouse" }]);
+  expect(data).toStrictEqual([
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+  ]);
 
   await sdb.close();
 });
@@ -365,13 +390,17 @@ test("should break ties by score when strategy is 'shortestString' and lengths a
   // so score must be checked before alphabetical.
   table.insertRows([{ word: "mouse" }, { word: "moose" }, { word: "mause" }]);
 
-  table.fuzzyClean("word", "word", 60, {
+  table.fuzzyClean("word", "canonical", 60, {
     strategy: "shortestString",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "mouse" }, { word: "mouse" }, { word: "mouse" }]);
+  expect(data).toStrictEqual([
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+  ]);
 
   await sdb.close();
 });
@@ -382,11 +411,11 @@ test("should break ties alphabetically when strategy is 'mostCommon' and counts 
   // "color" and "colur" each appear once — equal counts, alphabetical picks "color"
   table.insertRows([{ word: "color" }, { word: "colur" }]);
 
-  table.fuzzyClean("word", "word", 80);
+  table.fuzzyClean("word", "canonical", 80);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "color" }, { word: "color" }]);
+  expect(data).toStrictEqual([{ canonical: "color" }, { canonical: "color" }]);
 
   await sdb.close();
 });
@@ -414,13 +443,13 @@ test("should break ties alphabetically when strategy is 'longestString' and leng
   // "color" and "colur" are both 5 chars — equal lengths, alphabetical picks "color"
   table.insertRows([{ word: "color" }, { word: "colur" }]);
 
-  table.fuzzyClean("word", "word", 80, {
+  table.fuzzyClean("word", "canonical", 80, {
     strategy: "longestString",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "color" }, { word: "color" }]);
+  expect(data).toStrictEqual([{ canonical: "color" }, { canonical: "color" }]);
 
   await sdb.close();
 });
@@ -431,13 +460,13 @@ test("should break ties alphabetically when strategy is 'shortestString' and len
   // "color" and "colur" are both 5 chars — equal lengths, alphabetical picks "color"
   table.insertRows([{ word: "color" }, { word: "colur" }]);
 
-  table.fuzzyClean("word", "word", 80, {
+  table.fuzzyClean("word", "canonical", 80, {
     strategy: "shortestString",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "color" }, { word: "color" }]);
+  expect(data).toStrictEqual([{ canonical: "color" }, { canonical: "color" }]);
 
   await sdb.close();
 });
@@ -449,13 +478,13 @@ test("should break ties alphabetically when strategy is 'mostCentral' and scores
   // Alphabetical tie-break picks "color" over "colur".
   table.insertRows([{ word: "color" }, { word: "colur" }]);
 
-  table.fuzzyClean("word", "word", 80, {
+  table.fuzzyClean("word", "canonical", 80, {
     strategy: "mostCentral",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "color" }, { word: "color" }]);
+  expect(data).toStrictEqual([{ canonical: "color" }, { canonical: "color" }]);
 
   await sdb.close();
 });
@@ -470,11 +499,15 @@ test("should break ties by sum when strategy is 'maxScore' and max scores are eq
   // Alphabetically "mause" < "moose" < "mouse", so sum must be checked before alphabetical.
   table.insertRows([{ word: "mouse" }, { word: "moose" }, { word: "mause" }]);
 
-  table.fuzzyClean("word", "word", 60, { strategy: "maxScore" });
+  table.fuzzyClean("word", "canonical", 60, { strategy: "maxScore" });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "mouse" }, { word: "mouse" }, { word: "mouse" }]);
+  expect(data).toStrictEqual([
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+    { canonical: "mouse" },
+  ]);
 
   await sdb.close();
 });
@@ -486,13 +519,13 @@ test("should break ties alphabetically when strategy is 'maxScore' and max and s
   // Alphabetical tie-break picks "color" over "colur".
   table.insertRows([{ word: "color" }, { word: "colur" }]);
 
-  table.fuzzyClean("word", "word", 80, {
+  table.fuzzyClean("word", "canonical", 80, {
     strategy: "maxScore",
   });
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
-  expect(data).toStrictEqual([{ word: "color" }, { word: "color" }]);
+  expect(data).toStrictEqual([{ canonical: "color" }, { canonical: "color" }]);
 
   await sdb.close();
 });
@@ -510,19 +543,19 @@ test("should respect a custom threshold and only normalize strings above it", as
     { text: "Bonjour" },
   ]);
 
-  table.fuzzyClean("text", "text", 80);
+  table.fuzzyClean("text", "canonical", 80);
 
-  const data = await table.getData();
+  const data = await table.selectColumns(["canonical"]).getData();
 
   // "New York" (count=2) wins over "New Yorkk" (count=1)
   // "Paris" and "Bonjour" are unrelated — unchanged
 
   expect(data).toStrictEqual([
-    { text: "New York" },
-    { text: "New York" },
-    { text: "New York" },
-    { text: "Paris" },
-    { text: "Bonjour" },
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: "New York" },
+    { canonical: "Paris" },
+    { canonical: "Bonjour" },
   ]);
 
   await sdb.close();
@@ -540,11 +573,11 @@ test("should be lossless for all methods with justNames.csv", async () => {
     // In fuzzyClean, this means unique values shouldn't be lost/misidentified.
     const originalUniques = (await table.getUniques("landlordNames")) as string[];
 
-    table.fuzzyClean("landlordNames", "landlordNames", 100, {
+    table.fuzzyClean("landlordNames", "canonical", 100, {
       method,
     });
 
-    const cleanUniques = (await table.getUniques("landlordNames")) as string[];
+    const cleanUniques = (await table.getUniques("canonical")) as string[];
 
     expect(
       cleanUniques.length,
@@ -552,16 +585,28 @@ test("should be lossless for all methods with justNames.csv", async () => {
     ).toStrictEqual(originalUniques.length);
 
     // Also verify no value was changed to something that wasn't there before
-    const data = (await table.getData()) as { landlordNames: string }[];
+    const data = (await table.getData()) as { canonical: string }[];
     for (const row of data) {
-      if (row.landlordNames !== null) {
+      if (row.canonical !== null) {
         expect(
-          originalUniques.includes(row.landlordNames),
-          `Method ${method} produced a value "${row.landlordNames}" not present in original data`,
+          originalUniques.includes(row.canonical),
+          `Method ${method} produced a value "${row.canonical}" not present in original data`,
         ).toStrictEqual(true);
       }
     }
   }
 
   await sdb.close();
+});
+
+test("fuzzyClean rejects the source as an output", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ text: "value" }]);
+    await expect(table.fuzzyClean("text", "TEXT", 80).run()).rejects.toThrow(
+      'fuzzyClean() the column "TEXT" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
 });

@@ -346,3 +346,50 @@ test("wider preserves an exact BIGNUM median when decimals is set", async () => 
     await sdb.close();
   }
 });
+
+test.each([{}, { stat: "sum" } as const])(
+  "rejects a header matching a grouping column (%j)",
+  async (options) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ id: 1, label: "ID", value: 3 }]);
+      await expect(table.wider("label", "value", options).run()).rejects.toThrow(
+        'wider() the column "ID" already exists',
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test.each([
+  ["Sales", "sales"],
+  ["", "''"],
+])("rejects headers %j and %j producing the same identifier", async (first, second) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([
+      { label: first, value: 3 },
+      { label: second, value: 4 },
+    ]);
+    await expect(table.wider("label", "value").run()).rejects.toThrow(
+      /wider\(\) the column .* already exists/,
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("rejects dynamic labels that would be truncated when read as column names", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "CREATE TABLE labels AS SELECT 1 AS id, 'id' || chr(0) || '2' AS label, 3 AS amount",
+    );
+    await expect(sdb.newTable("labels").wider("label", "amount").run()).rejects.toThrow(
+      "without null characters",
+    );
+  } finally {
+    await sdb.close();
+  }
+});

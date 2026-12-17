@@ -1,7 +1,7 @@
 import roundExpression from "../helpers/roundExpression.ts";
 import { isNumericScalarType } from "../helpers/prepareNumericFeatures.ts";
-import assertColumnsExist from "../helpers/assertColumnsExist.ts";
-import foldIdentifier from "../helpers/foldIdentifier.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import requireColumn from "../helpers/requireColumn.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
@@ -26,11 +26,12 @@ export default function wider(
     parameters: { namesFrom, valuesFrom, options },
     execute: async () => {
       const { stat, decimals } = options;
-      const types =
-        stat === undefined || decimals !== undefined ? await simpleTable.getTypes() : {};
-      const columns = Object.keys(types);
-      const valueColumn =
-        columns.find((name) => foldIdentifier(name) === foldIdentifier(valuesFrom)) ?? valuesFrom;
+      const types = await simpleTable.getTypes();
+      const { name: nameColumn } = requireColumn(types, namesFrom, "wider()");
+      const { name: valueColumn } = requireColumn(types, valuesFrom, "wider()");
+      const groups = Object.keys(types).filter(
+        (column) => column !== nameColumn && column !== valueColumn,
+      );
       const table = quoteIdentifier(simpleTable.name);
       const queryOptions = mergeOptions(simpleTable, {
         table: simpleTable.name,
@@ -52,17 +53,20 @@ export default function wider(
         decimals,
         outputType,
       );
-      let pivotKey = quoteIdentifier(namesFrom);
+      const name = quoteIdentifier(nameColumn);
+      const pivotKey = `CAST(${name} AS VARCHAR)`;
+      // Dynamic PIVOT silently suffixes conflicting names. Inspect the same
+      // distinct keys first, excluding NULL and using DuckDB's empty label.
+      const headers = await queryDB(
+        simpleTable,
+        `SELECT DISTINCT ${pivotKey} AS header FROM ${table} WHERE ${name} IS NOT NULL`,
+        { ...queryOptions, returnData: true },
+      );
+      const labels = (headers ?? []).map(({ header }) => (header === "" ? "''" : String(header)));
+      assertNewColumns({}, [...groups, ...labels], "wider()");
+
       if (stat === undefined) {
-        const nameColumn =
-          columns.find((name) => foldIdentifier(name) === foldIdentifier(namesFrom)) ?? namesFrom;
-        assertColumnsExist(types, [nameColumn, valueColumn], "wider()");
-        const name = quoteIdentifier(nameColumn);
-        // Use the same text key for the duplicate check and the output column.
-        pivotKey = `CAST(${name} AS VARCHAR)`;
-        const groupKeys = columns
-          .filter((column) => column !== nameColumn && column !== valueColumn)
-          .map(quoteIdentifier);
+        const groupKeys = groups.map(quoteIdentifier);
         const cellFields = [
           ...groupKeys.map((key) => `${key} := ${key}`),
           `${name} := ${pivotKey}`,

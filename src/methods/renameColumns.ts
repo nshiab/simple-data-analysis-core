@@ -1,5 +1,7 @@
-import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertColumnsExist from "../helpers/assertColumnsExist.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
+import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import queueOp from "../helpers/queueOp.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 
@@ -8,27 +10,33 @@ export default function renameColumns(
   names: { [key: string]: string },
   options: { strict?: boolean } = {},
 ) {
-  const oldNames = Object.keys(names);
-  const newNames = Object.values(names);
-  // DuckDB's SELECT * RENAME silently drops a rename whose source column is
-  // absent, so a typo would pass unnoticed. Validating requires the schema;
-  // strict: false skips both the check and its DESCRIBE round-trip.
-  const strict = options.strict !== false;
-
   names = { ...names };
   options = { ...options };
   queueOp(simpleTable, {
     kind: "fusable",
     method: "renameColumns()",
     parameters: { names, options },
-    needsSchema: strict,
+    needsSchema: true,
     buildSelect: (input, schema) => {
-      if (strict) {
-        assertColumnsExist(schema, oldNames, "renameColumns()");
+      // Check the final projection so a swap or a case-only rename is valid.
+      const retained = new Map(Object.keys(schema).map((name) => [foldIdentifier(name), name]));
+      const sourceNames = Object.keys(names);
+      assertNewColumns({}, sourceNames, "renameColumns()");
+      if (options.strict !== false) {
+        const sources = sourceNames.map((source) => retained.get(foldIdentifier(source)) ?? source);
+        assertColumnsExist(schema, sources, "renameColumns()");
       }
-      return `SELECT * RENAME (${oldNames
-        .map((d, i) => `${quoteIdentifier(d)} AS ${quoteIdentifier(newNames[i])}`)
-        .join(", ")}) FROM ${input}`;
+      const targets: string[] = [];
+      const renames: string[] = [];
+      for (const [source, target] of Object.entries(names)) {
+        if (!retained.delete(foldIdentifier(source))) continue;
+        targets.push(target);
+        renames.push(`${quoteIdentifier(source)} AS ${quoteIdentifier(target)}`);
+      }
+      assertNewColumns({}, [...retained.values(), ...targets], "renameColumns()");
+      return renames.length === 0
+        ? `SELECT * FROM ${input}`
+        : `SELECT * RENAME (${renames.join(", ")}) FROM ${input}`;
     },
   });
 }

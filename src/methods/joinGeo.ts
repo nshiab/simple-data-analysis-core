@@ -2,7 +2,8 @@ import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import capitalize from "../helpers/capitalize.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
-import getIdenticalColumns from "../helpers/getIdenticalColumns.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import queueOp from "../helpers/queueOp.ts";
 import assertSameDatabase from "../helpers/assertSameDatabase.ts";
 
@@ -110,51 +111,29 @@ async function buildJoinGeoSelect(
   const rightColumn =
     options.rightColumn ?? findGeoColumnFromSchema(rightTypes, "joinGeo()", rightTable.name);
 
-  const leftTableColumns = Object.keys(leftTypes);
-  const rightTableColumns = Object.keys(rightTypes);
-  const sharedColumn = leftColumn === rightColumn ? leftColumn : "";
-  const identicalColumns = getIdenticalColumns(leftTableColumns, rightTableColumns).filter(
-    (d) => d !== sharedColumn,
-  );
-  if (identicalColumns.length > 0) {
-    throw new Error(
-      `The tables have columns with identical names ${
-        sharedColumn !== ""
-          ? `(excluding the columns ${quoteIdentifier(sharedColumn)} used for the geospatial join)`
-          : ""
-      }. Rename or remove ${identicalColumns
-        .map((d) => `${quoteIdentifier(d)}`)
-        .join(", ")} in one of the two tables before doing the join.`,
-    );
-  }
-
-  const excludeLeftGeometry = options.excludeLeftGeometry ?? false;
-  const excludeRightGeometry = options.excludeRightGeometry ?? false;
+  const leftGeometry = foldIdentifier(leftColumn);
+  const rightGeometry = foldIdentifier(rightColumn);
   const retainSharedGeometries =
-    sharedColumn !== "" && !excludeLeftGeometry && !excludeRightGeometry;
+    leftGeometry === rightGeometry && !options.excludeLeftGeometry && !options.excludeRightGeometry;
   const rightGeometryOutputColumn = retainSharedGeometries
     ? `${rightColumn}${capitalize(rightTable.name)}`
     : undefined;
 
-  if (
-    rightGeometryOutputColumn !== undefined &&
-    [...leftTableColumns, ...rightTableColumns]
-      .filter((column) => column !== rightColumn)
-      .includes(rightGeometryOutputColumn)
-  ) {
-    throw new Error(
-      `Cannot name the right geometry column ${quoteIdentifier(
-        rightGeometryOutputColumn,
-      )} because a column with that name already exists. Rename the existing ${quoteIdentifier(
-        rightGeometryOutputColumn,
-      )} column before calling joinGeo(), or call joinGeo() with { excludeRightGeometry: true }.`,
-    );
-  }
+  const excludeRightFromStar = options.excludeRightGeometry || retainSharedGeometries;
+  const outputs = [
+    ...Object.keys(leftTypes).filter(
+      (name) => !options.excludeLeftGeometry || foldIdentifier(name) !== leftGeometry,
+    ),
+    ...Object.keys(rightTypes).filter(
+      (name) => !excludeRightFromStar || foldIdentifier(name) !== rightGeometry,
+    ),
+  ];
+  if (rightGeometryOutputColumn !== undefined) outputs.push(rightGeometryOutputColumn);
+  assertNewColumns({}, outputs, "joinGeo()");
 
   const leftSelect = `${quoteIdentifier(leftTable.name)}.*${
-    excludeLeftGeometry ? ` EXCLUDE (${quoteIdentifier(leftColumn)})` : ""
+    options.excludeLeftGeometry ? ` EXCLUDE (${quoteIdentifier(leftColumn)})` : ""
   }`;
-  const excludeRightFromStar = excludeRightGeometry || retainSharedGeometries;
   const rightSelect = `${quoteIdentifier(rightTable.name)}.*${
     excludeRightFromStar ? ` EXCLUDE (${quoteIdentifier(rightColumn)})` : ""
   }`;

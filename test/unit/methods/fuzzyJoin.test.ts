@@ -192,7 +192,7 @@ test("should retain score ordering when repeated matches are expanded", async ()
   }
 });
 
-test("should expand repetition on either side and preserve a shared right key column", async () => {
+test("should expand repetition on either side and preserve a user column named _sda_score", async () => {
   const sdb = new SimpleDB();
   try {
     for (const leftCopies of [1, 32]) {
@@ -200,7 +200,7 @@ test("should expand repetition on either side and preserve a shared right key co
       const left = sdb.newTable("repeatLeft");
       const right = sdb.newTable("repeatRight");
       await sdb.customQuery(`CREATE OR REPLACE TABLE repeatLeft AS
-        SELECT i AS id, md5(i::VARCHAR) AS name, 'original' AS candidate
+        SELECT i AS id, md5(i::VARCHAR) AS name, 'original' AS _sda_score
         FROM range(64) t(i), range(${leftCopies});
         CREATE OR REPLACE TABLE repeatRight AS
         SELECT i AS rightId, md5(i::VARCHAR) AS candidate
@@ -214,14 +214,15 @@ test("should expand repetition on either side and preserve a shared right key co
       expect(
         (
           await sdb.connection!.runAndReadAll(`SELECT * FROM repeatLeft
-        WHERE candidate != 'original' OR score != 100 OR id != rightId`)
+        WHERE _sda_score != 'original' OR candidate != name OR score != 100 OR id != rightId`)
         ).getRowObjectsJS(),
       ).toStrictEqual([]);
       expect(await left.getColumns()).toStrictEqual([
         "id",
         "name",
-        "candidate",
+        "_sda_score",
         "rightId",
+        "candidate",
         "score",
       ]);
       await sdb.removeTables(["repeatLeft", "repeatRight"]);
@@ -582,13 +583,11 @@ test("should throw an error when tables have conflicting column names", async ()
   const tableA = sdb.newTable("tableA");
   tableA.loadArray([{ id: 1, name: "Alice" }]);
   const tableB = sdb.newTable("tableB");
-  tableB.loadArray([{ id: 2, name: "Alise" }]); // 'id' conflicts
+  tableB.loadArray([{ ID: 2, candidate: "Alise" }]);
 
-  // The leftColumn and rightColumn validation doesn't need the database, so
-  // it throws at call time.
-  assertThrows(() => tableA.fuzzyJoin(tableB, "name", "name", 80));
-
-  await sdb.run();
+  await expect(tableA.fuzzyJoin(tableB, "name", "candidate", 80).run()).rejects.toThrow(
+    'fuzzyJoin() the column "ID" already exists',
+  );
   await sdb.close();
 });
 
@@ -602,5 +601,25 @@ test("should throw an error when leftColumn and rightColumn have the same name",
   assertThrows(() => tableA.fuzzyJoin(tableB, "name", "name", 80));
 
   await sdb.run();
+  await sdb.close();
+});
+
+test("fuzzyJoin() rejects a right key that would be hidden by a left field", async () => {
+  const sdb = new SimpleDB();
+  const left = sdb.newTable().loadArray([{ name: "Alice", candidate: "original" }]);
+  const right = sdb.newTable().loadArray([{ candidate: "Alise" }]);
+  await expect(left.fuzzyJoin(right, "name", "candidate", 80).run()).rejects.toThrow(
+    'fuzzyJoin() the column "candidate" already exists',
+  );
+  await sdb.close();
+});
+
+test("fuzzyJoin() rejects a similarity column that conflicts with a right field", async () => {
+  const sdb = new SimpleDB();
+  const left = sdb.newTable().loadArray([{ name: "Alice" }]);
+  const right = sdb.newTable().loadArray([{ candidate: "Alise", score: 1 }]);
+  await expect(
+    left.fuzzyJoin(right, "name", "candidate", 80, { similarityColumn: "SCORE" }).run(),
+  ).rejects.toThrow('fuzzyJoin() the column "SCORE" already exists');
   await sdb.close();
 });

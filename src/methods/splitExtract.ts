@@ -17,12 +17,9 @@ export default function splitExtract(
     values: [separator],
     needsSchema: true,
     buildSelect: (input, types) => {
-      // Allow replacing the split column in place.
-      assertNewColumns(types, [newColumn], "splitExtract()", [column]);
+      assertNewColumns(types, [newColumn], "splitExtract()");
       const expression = `SPLIT_PART(${quoteIdentifier(column)}, ?, ${index + 1})`;
-      return column === newColumn
-        ? `SELECT * REPLACE (${expression} AS ${quoteIdentifier(newColumn)}) FROM ${input}`
-        : `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
+      return `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
     },
   });
 }

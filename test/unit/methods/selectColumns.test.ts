@@ -209,3 +209,30 @@ test("should return multiple columns", async () => {
 
   await sdb.close();
 });
+
+test("rejects duplicate projections even if casing differs", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1 }]);
+    await expect(table.selectColumns(["id", "ID"]).run()).rejects.toThrow(
+      'selectColumns() the column "ID" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("case-insensitive selection keeps the original name in a queued schema", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 1 }])
+      .addColumn("amount", "integer", "2")
+      .selectColumns("ID")
+      .addColumn("id", "integer", "3");
+    await expect(table.run()).rejects.toThrow('addColumn() the column "id" already exists');
+  } finally {
+    await sdb.close();
+  }
+});

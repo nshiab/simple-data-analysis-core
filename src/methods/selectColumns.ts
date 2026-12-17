@@ -1,3 +1,5 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import stringToArray from "../helpers/stringToArray.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -11,13 +13,18 @@ export default function selectColumns(simpleTable: SimpleTable, columns: string 
     method: "selectColumns()",
     parameters: { columns },
     needsSchema: false,
-    outputSchema: (types) =>
-      Object.fromEntries(
-        selectedColumns
-          .filter((column) => types[column] !== undefined)
-          .map((column) => [column, types[column]]),
-      ),
-    buildSelect: (input) =>
-      `SELECT ${selectedColumns.map((d) => `${quoteIdentifier(d)}`).join(", ")} FROM ${input}`,
+    outputSchema: (types) => {
+      const names = new Map(Object.keys(types).map((name) => [foldIdentifier(name), name]));
+      return Object.fromEntries(
+        selectedColumns.flatMap((column) => {
+          const name = names.get(foldIdentifier(column));
+          return name === undefined ? [] : [[name, types[name]]];
+        }),
+      );
+    },
+    buildSelect: (input) => {
+      assertNewColumns({}, selectedColumns, "selectColumns()");
+      return `SELECT ${selectedColumns.map(quoteIdentifier).join(", ")} FROM ${input}`;
+    },
   });
 }

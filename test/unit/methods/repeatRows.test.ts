@@ -63,3 +63,16 @@ test("should throw when the index column name already exists, instead of silentl
 
   await sdb.close();
 });
+
+test("keeps an existing _index when no public index is requested", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const row = { copies: 2, _index: 8, _INDEX_1: 7 };
+    expect(await sdb.newTable().loadArray([row]).repeatRows("copies").getData()).toStrictEqual([
+      row,
+      row,
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});

@@ -19,7 +19,7 @@ export default function assertColumnsExist(
   columns: string[],
   method: string,
 ): void {
-  const missing = columns.filter((column) => schema[column] === undefined);
+  const missing = columns.filter((column) => !Object.hasOwn(schema, column));
   if (missing.length > 0) {
     const plural = missing.length > 1;
     throw new Error(

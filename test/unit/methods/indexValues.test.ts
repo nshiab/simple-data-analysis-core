@@ -587,3 +587,19 @@ test("should reject tied and invalid column-at references", async () => {
   await assertRejects(() => tiedTable.run(), Error, "indexValues() found multiple reference rows");
   await tiedDb.close();
 });
+
+test("reserves differently cased reference aliases", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const row = { amount: 15, __SDA_INDEX_REFERENCE_VALUE: 10 };
+    expect(
+      await sdb
+        .newTable()
+        .loadArray([row])
+        .indexValues("amount", "indexed", { stat: "mean" })
+        .getData(),
+    ).toStrictEqual([{ ...row, indexed: 100 }]);
+  } finally {
+    await sdb.close();
+  }
+});

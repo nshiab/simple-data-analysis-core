@@ -1,6 +1,7 @@
 import { test, expect } from "vite-plus/test";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
+import type SimpleTable from "../../../src/class/SimpleTable.ts";
 
 test("should summarize every column of a mixed table into a new table", async () => {
   const sdb = new SimpleDB();
@@ -317,7 +318,7 @@ test.each(["value", "VALUE"])(
     table
       .loadArray([{ value: 1 }])
       .summarize({ columns: "value", stats: { [name]: "sum" }, keepRows: true });
-    await expect(table.getData()).rejects.toThrow(/already exists|duplicate column/);
+    await expect(table.getData()).rejects.toThrow(/already exists/);
     await sdb.close();
   },
 );
@@ -334,7 +335,7 @@ test.each<{ [key: string]: "sum" | "mean" } | ("sum" | "mean")[]>([
     stats,
     keepRows: true,
   });
-  await expect(table.getData()).rejects.toThrow(/duplicate column|at least one statistic/);
+  await expect(table.getData()).rejects.toThrow(/already exists|at least one statistic/);
   await sdb.close();
 });
 
@@ -1364,4 +1365,33 @@ test("should summarize even with geometries", async () => {
     },
   ]);
   await sdb.close();
+});
+
+test.each<Parameters<SimpleTable["summarize"]>[0]>([
+  { by: "team", stats: { TEAM: "sum" } },
+  { by: ["team", "Team"], stats: "sum" },
+  { columns: ["a", "b"], stats: { COLUMN: "sum" }, outputTable: true },
+  { stats: ["count", "count"] },
+])("rejects overlapping summary outputs (%j)", async (options) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ a: 3, b: 1, team: "A" }]);
+    await expect(table.summarize(options).run()).rejects.toThrow(
+      /summarize\(\) the column .* already exists/,
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("allows distinct non-ASCII statistic names with keepRows", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ value: 3, é: "source" }]);
+    expect(
+      await table.summarize({ columns: "value", stats: { É: "sum" }, keepRows: true }).getData(),
+    ).toEqual([{ value: 3, é: "source", É: 3 }]);
+  } finally {
+    await sdb.close();
+  }
 });

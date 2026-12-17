@@ -1,3 +1,4 @@
+import freshColumnName from "../helpers/freshColumnName.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import queueOp from "../helpers/queueOp.ts";
 import stringToArray from "../helpers/stringToArray.ts";
@@ -45,15 +46,10 @@ function padSelect(
     }
   }
 
-  const usedNames = new Set(Object.keys(schema));
-  const overflowAliases = columns.map((_, index) => {
-    let alias = `__sda_pad_overflow_${index}`;
-    while (usedNames.has(alias)) {
-      alias += "_";
-    }
-    usedNames.add(alias);
-    return alias;
-  });
+  const usedNames = Object.keys(schema);
+  const overflowAliases = columns.map((_, index) =>
+    freshColumnName(usedNames, `__sda_pad_overflow_${index}`),
+  );
   const func = options.side === "right" ? "RPAD" : "LPAD";
   const counts = columns
     .map(

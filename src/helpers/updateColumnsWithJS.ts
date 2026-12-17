@@ -1,4 +1,5 @@
 import type SimpleTable from "../class/SimpleTable.ts";
+import foldIdentifier from "./foldIdentifier.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
 import readMutationRows from "./readMutationRows.ts";
 import { retainRegisteredTables } from "./tableRegistry.ts";
@@ -71,7 +72,7 @@ export default async function updateColumnsWithJS(
   if (inputColumns.length === 0 || outputColumns.length === 0) {
     throw new Error("Input and output columns must not be empty.");
   }
-  if (new Set(outputColumns.map((name) => name.toLowerCase())).size !== outputColumns.length) {
+  if (new Set(outputColumns.map(foldIdentifier)).size !== outputColumns.length) {
     throw new Error("Output columns must be unique.");
   }
   const types = await table.getTypes();
@@ -79,7 +80,7 @@ export default async function updateColumnsWithJS(
     if (
       type.toUpperCase().startsWith("GEOMETRY") &&
       [...inputColumns, ...outputColumns].some(
-        (column) => column.toLowerCase() === name.toLowerCase(),
+        (column) => foldIdentifier(column) === foldIdentifier(name),
       )
     ) {
       throw new Error(
@@ -168,16 +169,16 @@ export default async function updateColumnsWithJS(
       );
     }
     if (!hasRows) return;
-    const outputs = new Map(outputColumns.map((name) => [name.toLowerCase(), name]));
+    const outputs = new Map(outputColumns.map((name) => [foldIdentifier(name), name]));
     const columns = Object.keys(types).map((name) => {
-      const replacement = outputs.get(name.toLowerCase());
+      const replacement = outputs.get(foldIdentifier(name));
       return replacement === undefined
         ? `original.${q(name)}`
         : `generated.${q(replacement)} AS ${q(name)}`;
     });
-    const existing = new Set(Object.keys(types).map((name) => name.toLowerCase()));
+    const existing = new Set(Object.keys(types).map(foldIdentifier));
     for (const name of outputColumns) {
-      if (!existing.has(name.toLowerCase())) {
+      if (!existing.has(foldIdentifier(name))) {
         columns.push(`generated.${q(name)}`);
       }
     }

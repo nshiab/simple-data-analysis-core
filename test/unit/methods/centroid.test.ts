@@ -302,35 +302,25 @@ test("should compute the centroids from a specific column", async () => {
   await sdb.close();
 });
 
-test("centroid() should overwrite existing column", async () => {
+test("centroid() should reject overwriting an existing column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadGeoData("test/geodata/files/CanadianProvincesAndTerritories.json");
-  // Add a column to overwrite
   table.addColumn("cent", "string", "'old'");
 
-  // This should now succeed and overwrite "cent"
-  table.centroid("cent", { column: "geom" });
-
-  const types = await table.getTypes();
-  expect(types.cent).toStrictEqual("GEOMETRY('EPSG:4326')");
+  table.centroid("CENT", { column: "geom" });
+  await expect(table.run()).rejects.toThrow('centroid() the column "CENT" already exists');
 
   await sdb.close();
 });
 
-test("centroid() should overwrite the source geometry column", async () => {
+test("centroid() should reject overwriting the source geometry column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadGeoData("test/geodata/files/CanadianProvincesAndTerritories.json");
 
   table.centroid("geom", { column: "geom" });
-
-  const types = await table.getTypes();
-  expect(types.geom).toStrictEqual("GEOMETRY('EPSG:4326')");
-
-  const data = await table.getGeoData({ column: "geom" });
-  expect(data.features.length).toStrictEqual(13);
-  expect((data.features[0] as { geometry: { type: string } }).geometry.type).toStrictEqual("Point");
+  await expect(table.run()).rejects.toThrow('centroid() the column "geom" already exists');
 
   await sdb.close();
 });

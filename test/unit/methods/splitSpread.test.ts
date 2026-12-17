@@ -173,3 +173,15 @@ test("should bind a spread separator containing an apostrophe", async () => {
   ]);
   await sdb.close();
 });
+
+test("rejects duplicate targets even when part counts are unchecked", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ text: "a,b" }]);
+    await expect(
+      table.splitSpread("text", ",", ["part", "PART"], { strict: false }).run(),
+    ).rejects.toThrow('splitSpread() the column "PART" already exists');
+  } finally {
+    await sdb.close();
+  }
+});

@@ -155,17 +155,6 @@ function joinedSummarizeSelect(
     );
   }
   assertNewColumns(types, names, "summarize()");
-  const existingNames = Object.keys(types).map((name) => name.toLowerCase());
-  const seen = new Set<string>();
-  for (const name of names) {
-    const normalized = name.toLowerCase();
-    if (existingNames.includes(normalized) || seen.has(normalized)) {
-      throw new Error(
-        `summarize() cannot add duplicate column ${quoteIdentifier(name)}. Choose a different name in options.stats.`,
-      );
-    }
-    seen.add(normalized);
-  }
 
   const source = quoteIdentifier("summarize_source");
   const summary = quoteIdentifier("summarize_summary");
@@ -201,6 +190,11 @@ function summarizeSelect(
   // The `column` output column is a row key that distinguishes rows for
   // different input columns, so it appears only when there is more than one.
   const columnColumn = columns.length > 1;
+  assertNewColumns(
+    {},
+    [...by, ...(columnColumn ? ["column"] : []), ...(outputColumns ?? stats)],
+    "summarize()",
+  );
 
   // With datesToMs, dates are converted to milliseconds inside the aggregate
   // expressions (same conversions as convert()), so the input table is left

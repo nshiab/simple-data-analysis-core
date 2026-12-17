@@ -268,3 +268,31 @@ for (const name of ["ranking_probe", "ranking$probe", "Ranking_Épreuve"]) {
     }
   });
 }
+
+test("ranks by relevance and preserves a user score column", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { id: 1, text: "apple", score: 1 },
+      { id: 2, text: "orange", score: 99 },
+      { id: 3, text: "peach", score: 50 },
+    ];
+    const table = sdb.newTable().loadArray(rows);
+    await expect(
+      table.bm25("apple", "id", "text", 3, { scoreColumn: "SCORE" }).run(),
+    ).rejects.toThrow('bm25() the column "SCORE" already exists');
+    expect(table.indexes).toStrictEqual([]);
+    const matches = await table
+      .bm25("apple", "id", "text", 3, {
+        outputTable: "matches",
+        scoreColumn: "relevance",
+        minScore: 0,
+      })
+      .getData();
+    expect(matches).toMatchObject([rows[0]]);
+    expect(matches[0].relevance).toBeGreaterThan(0);
+    expect(await table.bm25("apple", "id", "text", 3).getData()).toStrictEqual([rows[0]]);
+  } finally {
+    await sdb.close();
+  }
+});

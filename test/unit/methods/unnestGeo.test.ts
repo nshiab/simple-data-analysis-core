@@ -2266,3 +2266,17 @@ test("should unnest geometries from a specific column", async () => {
   });
   await sdb.close();
 });
+
+test("unnestGeo() retains user fields named path and geom when expanding another geometry", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb
+    .newTable()
+    .loadArray([{ lat: 1, lon: 2, path: "file", geom: "original" }])
+    .createPoints("lat", "lon", "shape")
+    .unnestGeo("shape");
+  expect(await table.getColumns()).toStrictEqual(["lat", "lon", "path", "geom", "shape"]);
+  expect(await table.selectColumns(["path", "geom"]).getData()).toStrictEqual([
+    { path: "file", geom: "original" },
+  ]);
+  await sdb.close();
+});

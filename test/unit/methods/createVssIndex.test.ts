@@ -203,3 +203,42 @@ test("should create index with custom HNSW parameters", async () => {
     },
   ]);
 });
+
+test("recreates a physical index after removing and rebuilding the vector", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("records")
+      .loadArray([{ id: 1, vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } });
+    await table
+      .createVssIndex("vector")
+      .removeColumns("vector")
+      .addColumn("vector", "FLOAT[2]", "[2, 3]")
+      .createVssIndex("vector")
+      .run();
+    expect(table.indexes).toHaveLength(1);
+    expect(
+      await sdb.customQuery(
+        "SELECT index_name FROM duckdb_indexes() WHERE table_name = 'records'",
+        { returnData: true },
+      ),
+    ).toStrictEqual([{ index_name: table.indexes[0].name }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("reuses a physical index on a mixed-case table created with customQuery", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("records");
+    await sdb.customQuery('CREATE TABLE "Records" AS SELECT [1, 2]::FLOAT[2] AS vector');
+    await table.createVssIndex("vector").createVssIndex("vector").run();
+    expect(table.indexes).toHaveLength(1);
+    expect(
+      await sdb.customQuery("SELECT index_name FROM duckdb_indexes()", { returnData: true }),
+    ).toStrictEqual([{ index_name: table.indexes[0].name }]);
+  } finally {
+    await sdb.close();
+  }
+});

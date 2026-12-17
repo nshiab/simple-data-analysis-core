@@ -1,3 +1,5 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import freshColumnName from "../helpers/freshColumnName.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import queryDB from "../helpers/queryDB.ts";
@@ -95,6 +97,14 @@ async function executeBm25(
     verbose?: boolean;
   },
 ): Promise<void> {
+  const schema = await simpleTable.getTypes();
+  if (options.scoreColumn !== undefined) {
+    assertNewColumns(schema, [options.scoreColumn], "bm25()");
+  }
+  const score = quoteIdentifier(
+    options.scoreColumn ?? freshColumnName(Object.keys(schema), "score"),
+  );
+
   // The index creation runs directly (not with the sync createFtsIndex
   // builder, which would queue for the next flush).
   await executeCreateFtsIndex(simpleTable, idColumn, textColumn, {
@@ -108,12 +118,8 @@ async function executeBm25(
   });
 
   const minScoreCondition =
-    typeof options.minScore === "number" ? ` AND score >= ${options.minScore}` : "";
-
-  const selectClause =
-    typeof options.scoreColumn === "string"
-      ? `* EXCLUDE(score), score AS ${quoteIdentifier(options.scoreColumn)}`
-      : `* EXCLUDE(score)`;
+    typeof options.minScore === "number" ? ` AND ${score} >= ${options.minScore}` : "";
+  const selectClause = options.scoreColumn === undefined ? `* EXCLUDE(${score})` : "*";
 
   await queryDB(
     simpleTable,
@@ -125,9 +131,9 @@ async function executeBm25(
       typeof options.k === "number" ? `, k := ${options.k}` : ""
     }${typeof options.b === "number" ? `, b := ${options.b}` : ""}${
       options.conjunctive === true ? `, conjunctive := 1` : ""
-    }) AS score FROM ${quoteIdentifier(
+    }) AS ${score} FROM ${quoteIdentifier(
       simpleTable.name,
-    )}) sq WHERE score NOT NULL${minScoreCondition} ORDER BY score DESC LIMIT ${count};`,
+    )}) sq WHERE ${score} NOT NULL${minScoreCondition} ORDER BY ${score} DESC LIMIT ${count};`,
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       method: "bm25",

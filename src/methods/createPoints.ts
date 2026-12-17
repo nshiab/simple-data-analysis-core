@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import parseValue from "../helpers/parseValue.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -22,12 +23,11 @@ export default function createPoints(
       [newColumn]: `GEOMETRY('${options.projection ?? "EPSG:4326"}')`,
     }),
     buildSelect: (input, types) => {
+      assertNewColumns(types, [newColumn], "createPoints()");
       const expression = `ST_Point(${quoteIdentifier(lonColumn)}, ${quoteIdentifier(
         latColumn,
       )})::GEOMETRY(${parseValue(options.projection ?? "EPSG:4326")})`;
-      return Object.keys(types).includes(newColumn)
-        ? `SELECT * REPLACE (${expression} AS ${quoteIdentifier(newColumn)}) FROM ${input}`
-        : `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
+      return `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
     },
   });
 }

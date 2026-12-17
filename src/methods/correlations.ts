@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import getCombinations from "../helpers/getCombinations.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
@@ -109,6 +110,7 @@ function correlationsSelect(
 ) {
   const by = options.by ? stringToArray(options.by) : [];
 
+  assertNewColumns({}, [...by, "x", "y", "corr"], "correlations()");
   const groupBy =
     by.length === 0 ? "" : ` GROUP BY ${by.map((d) => `${quoteIdentifier(d)}`).join(",")}`;
 

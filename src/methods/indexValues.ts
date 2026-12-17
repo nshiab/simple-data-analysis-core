@@ -1,3 +1,4 @@
+import freshColumnName from "../helpers/freshColumnName.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import assertColumnsExist from "../helpers/assertColumnsExist.ts";
 import getStatExpression, { type Stat } from "../helpers/getStatExpression.ts";
@@ -427,10 +428,5 @@ function temporaryColumn(
   base: string,
   reserved: string[] = [],
 ): string {
-  let column = base;
-  let suffix = 1;
-  while (schema[column] !== undefined || reserved.includes(column)) {
-    column = `${base}_${suffix++}`;
-  }
-  return column;
+  return freshColumnName([...Object.keys(schema), ...reserved], base);
 }

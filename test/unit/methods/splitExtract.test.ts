@@ -33,16 +33,14 @@ test("should extract a substring based on a separator and substring", async () =
   ]);
   await sdb.close();
 });
-test("should extract a substring based on a separator and substring, and overwrite the original column", async () => {
+test("should reject writing to the source column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([{ name: "Shiab, Nael" }, { name: "Bruce, Graeme" }]);
 
   table.splitExtract("name", ",", 0, "name");
 
-  const data = await table.getData();
-
-  expect(data).toStrictEqual([{ name: "Shiab" }, { name: "Bruce" }]);
+  await expect(table.run()).rejects.toThrow('splitExtract() the column "name" already exists');
   await sdb.close();
 });
 

@@ -615,8 +615,9 @@ test("multivariate chaining preserves physical column order for integer-like ide
     const before = await table.getData();
     expect(await table.getColumns()).toStrictEqual(["2", "1", "payload"]);
     await table
-      .rowToVector(["2", "1"], "0")
-      .normalizeVector("0", "0")
+      .rowToVector(["2", "1"], "features")
+      .normalizeVector("features", "0")
+      .removeColumns("features")
       .similarityMahalanobis("0", [0.5, 0.5], "3")
       .run();
     expect(await table.getColumns()).toStrictEqual(["2", "1", "payload", "0", "3"]);

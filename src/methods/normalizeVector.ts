@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import foldIdentifier from "../helpers/foldIdentifier.ts";
 import prepareNumericFeatures from "../helpers/prepareNumericFeatures.ts";
@@ -38,17 +39,7 @@ async function execute(
   options: Options,
 ): Promise<void> {
   const normalization = options.normalization ?? "dimensionMinMax";
-  const overwrite = foldIdentifier(column) === foldIdentifier(newColumn);
-  if (!overwrite) {
-    const sourceColumns = Object.keys(await table.getTypes());
-    if (sourceColumns.some((name) => foldIdentifier(name) === foldIdentifier(newColumn))) {
-      throw new Error(
-        `normalizeVector() cannot create ${quoteIdentifier(
-          newColumn,
-        )} because that column already exists. Remove it first or choose a different name.`,
-      );
-    }
-  }
+  assertNewColumns(await table.getTypes(), [newColumn], "normalizeVector()");
   const prepared = await prepareNumericFeatures(
     table,
     { kind: "vector", column },
@@ -188,9 +179,8 @@ async function execute(
       },
       outputs: [
         {
-          name: overwrite ? sourceColumn : newColumn,
+          name: newColumn,
           expression: `r.${q(normalized)}`,
-          replace: overwrite ? sourceColumn : undefined,
         },
       ],
     });

@@ -1,5 +1,7 @@
+import freshColumnName from "../helpers/freshColumnName.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
-import findGeoColumn from "../helpers/findGeoColumn.ts";
+import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -35,17 +37,27 @@ async function executeRandomPoint(
   tries: number,
   options: { column?: string; strict?: boolean },
 ): Promise<void> {
+  const types = await simpleTable.getTypes();
+  assertNewColumns(types, [newColumn], "randomPoint()");
   await ensureSpatial(simpleTable);
   const column =
     typeof options.column === "string"
       ? options.column
-      : await findGeoColumn(simpleTable, "randomPoint()");
+      : findGeoColumnFromSchema(types, "randomPoint()", simpleTable.name);
 
   const geoType = await simpleTable.getProjection(column);
 
   await queryDB(
     simpleTable,
-    randomPointQuery(simpleTable.name, column, newColumn, tries, geoType, options.strict !== false),
+    randomPointQuery(
+      simpleTable.name,
+      column,
+      newColumn,
+      tries,
+      geoType,
+      options.strict !== false,
+      Object.keys(types),
+    ),
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       method: "randomPoint()",
@@ -61,7 +73,20 @@ function randomPointQuery(
   tries: number,
   geoType: string,
   strict: boolean,
+  columns: string[],
 ) {
+  // A user field named rowid can contain duplicates or NULLs. In that case
+  // number the input once, so all references agree on the same unique IDs.
+  const id = freshColumnName(columns, "rowid");
+  const numbered = id !== "rowid";
+  const source = numbered
+    ? quoteIdentifier(freshColumnName([table], "_sda_points"))
+    : quoteIdentifier(table);
+  const input = numbered
+    ? `${source} AS MATERIALIZED (SELECT *, ROW_NUMBER() OVER () AS ${id} FROM ${quoteIdentifier(table)}),`
+    : "";
+  const originalColumns = numbered ? `t.* EXCLUDE (${id})` : "t.*";
+
   // Recursive CTE approach: each iteration only carries forward the rows that
   // have NOT yet found a valid interior point, so DuckDB stops per-row as soon
   // as ST_Within is satisfied — giving O(1) behaviour for easy polygons instead
@@ -69,8 +94,7 @@ function randomPointQuery(
   //
   // Zero-tries contract: `WHERE 1 <= ${tries}` in the base case
   // produces no rows when tries is 0, so the LEFT JOIN returns NULL for
-  // every row and the UPDATE sets the column to NULL — no special-case branch
-  // needed and the normal UPDATE code path is always exercised.
+  // every row. In strict mode this triggers the error below.
   //
   // Volatility guard: `CASE WHEN (rid + n) IS NOT NULL THEN random() END`
   // prevents the planner from constant-folding random() across iterations while
@@ -78,22 +102,17 @@ function randomPointQuery(
   const failedExpression = strict
     ? `CASE WHEN v.failed_count > 0 THEN error(CONCAT(CAST(v.failed_count AS VARCHAR), ' points could not be generated. Consider increasing tries or set options.strict to false.')) ELSE v.pt::${geoType} END`
     : `v.pt::${geoType}`;
-  const select =
-    newColumn === column
-      ? `t.* REPLACE (${failedExpression} AS ${quoteIdentifier(newColumn)})`
-      : `t.*, ${failedExpression} AS ${quoteIdentifier(newColumn)}`;
-
   return `CREATE OR REPLACE TABLE ${quoteIdentifier(table)} AS
-WITH RECURSIVE
+WITH RECURSIVE ${input}
 base AS (
     SELECT
-        rowid AS rid,
+        ${id} AS rid,
         ${quoteIdentifier(column)} AS geom,
         ST_XMin(${quoteIdentifier(column)}) AS xmin,
         ST_XMax(${quoteIdentifier(column)}) - ST_XMin(${quoteIdentifier(column)}) AS xdiff,
         ST_YMin(${quoteIdentifier(column)}) AS ymin,
         ST_YMax(${quoteIdentifier(column)}) - ST_YMin(${quoteIdentifier(column)}) AS ydiff
-    FROM ${quoteIdentifier(table)}
+    FROM ${source}
 ),
 attempts(rid, geom, xmin, xdiff, ymin, ydiff, pt, n) AS (
     SELECT
@@ -127,10 +146,10 @@ generated AS (
         b.rid,
         vp.pt,
         COUNT(*) FILTER (WHERE vp.pt IS NULL) OVER () AS failed_count
-    FROM (SELECT rowid AS rid FROM ${quoteIdentifier(table)}) b
+    FROM (SELECT ${id} AS rid FROM ${source}) b
     LEFT JOIN valid_points vp ON b.rid = vp.rid
 )
-SELECT ${select}
-FROM ${quoteIdentifier(table)} t
-JOIN generated v ON t.rowid = v.rid;`;
+SELECT ${originalColumns}, ${failedExpression} AS ${quoteIdentifier(newColumn)}
+FROM ${source} t
+JOIN generated v ON t.${id} = v.rid;`;
 }
