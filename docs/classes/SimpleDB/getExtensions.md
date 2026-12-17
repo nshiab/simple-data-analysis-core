@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.37**](../../index.md)
+[**Simple Data Analysis Core v2.1.38**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getExtensions**(): `Promise`\<`object`[]\>
 
-Defined in: [src/class/SimpleDB.ts:806](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleDB.ts#L806)
+Defined in: [src/class/SimpleDB.ts:806](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleDB.ts#L806)
 
 Returns a list of installed DuckDB extensions.
 

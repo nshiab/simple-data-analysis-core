@@ -1,4 +1,4 @@
-**Simple Data Analysis Core v2.1.37**
+**Simple Data Analysis Core v2.1.38**
 
 ***
 
