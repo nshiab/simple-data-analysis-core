@@ -33,7 +33,7 @@ test("extractLatLon() rejects duplicate coordinate names", async () => {
     .loadArray([{ lat: 1, lon: 2 }])
     .createPoints("lat", "lon", "geom");
   await expect(table.extractLatLon("geom", "value", "VALUE").run()).rejects.toThrow(
-    'extractLatLon() the column "VALUE" already exists',
+    'extractLatLon() output columns "value" and "VALUE" refer to the same column',
   );
   await sdb.close();
 });

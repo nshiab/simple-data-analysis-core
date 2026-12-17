@@ -80,9 +80,11 @@ function correlationsValues(combinations: [string, string][]): string[] {
 
 function getCorrelationsCombinations(
   types: TableSchema,
-  options: { x?: string; y?: string },
+  options: { x?: string; y?: string; by?: string | string[] },
   tableName: string,
 ): [string, string][] {
+  const by = options.by ? stringToArray(options.by) : [];
+  assertNewColumns({}, [...by, "x", "y", "corr"], "correlations()");
   const columns = validateNumericalAnalysis(types, options, "correlations()", tableName);
   let combinations: [string, string][] = [];
   if (options.x === undefined) {
@@ -110,7 +112,6 @@ function correlationsSelect(
 ) {
   const by = options.by ? stringToArray(options.by) : [];
 
-  assertNewColumns({}, [...by, "x", "y", "corr"], "correlations()");
   const groupBy =
     by.length === 0 ? "" : ` GROUP BY ${by.map((d) => `${quoteIdentifier(d)}`).join(",")}`;
 

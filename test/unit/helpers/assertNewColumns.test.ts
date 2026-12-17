@@ -41,6 +41,11 @@ test("assertNewColumns checks ASCII case, quoted identifiers and duplicate outpu
   assertThrows(
     () => assertNewColumns({}, ['one"two', 'ONE"TWO'], "splitSpread()"),
     Error,
-    'splitSpread() the column "ONE""TWO" already exists',
+    'splitSpread() output columns "one""two" and "ONE""TWO" refer to the same column. Choose distinct output names.',
+  );
+  assertThrows(
+    () => assertNewColumns(schema, ["c", "c"], "splitSpread()"),
+    Error,
+    'splitSpread() output columns "c" and "c" refer to the same column',
   );
 });

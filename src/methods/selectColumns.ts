@@ -1,5 +1,6 @@
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import foldIdentifier from "../helpers/foldIdentifier.ts";
+import getColumnNameMap from "../helpers/getColumnNameMap.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import stringToArray from "../helpers/stringToArray.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -14,7 +15,7 @@ export default function selectColumns(simpleTable: SimpleTable, columns: string 
     parameters: { columns },
     needsSchema: false,
     outputSchema: (types) => {
-      const names = new Map(Object.keys(types).map((name) => [foldIdentifier(name), name]));
+      const names = getColumnNameMap(types);
       return Object.fromEntries(
         selectedColumns.flatMap((column) => {
           const name = names.get(foldIdentifier(column));

@@ -491,7 +491,7 @@ test.each([false, true])(
       .loadArray([{ lat: 1, lon: 2 }])
       .createPoints("lat", "lon", "geom");
     await expect(table.aggregateGeo("union", { by: "GEOM", outputTable }).run()).rejects.toThrow(
-      'aggregateGeo() the column "geom" already exists',
+      'aggregateGeo() output columns "GEOM" and "geom" refer to the same column',
     );
     await sdb.close();
   },

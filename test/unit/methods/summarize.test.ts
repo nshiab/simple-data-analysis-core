@@ -335,7 +335,7 @@ test.each<{ [key: string]: "sum" | "mean" } | ("sum" | "mean")[]>([
     stats,
     keepRows: true,
   });
-  await expect(table.getData()).rejects.toThrow(/already exists|at least one statistic/);
+  await expect(table.getData()).rejects.toThrow(/refer to the same column|at least one statistic/);
   await sdb.close();
 });
 
@@ -1377,7 +1377,7 @@ test.each<Parameters<SimpleTable["summarize"]>[0]>([
   try {
     const table = sdb.newTable().loadArray([{ a: 3, b: 1, team: "A" }]);
     await expect(table.summarize(options).run()).rejects.toThrow(
-      /summarize\(\) the column .* already exists/,
+      /summarize\(\) output columns .* refer to the same column/,
     );
   } finally {
     await sdb.close();

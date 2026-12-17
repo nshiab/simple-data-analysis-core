@@ -354,7 +354,7 @@ test.each([{}, { stat: "sum" } as const])(
     try {
       const table = sdb.newTable().loadArray([{ id: 1, label: "ID", value: 3 }]);
       await expect(table.wider("label", "value", options).run()).rejects.toThrow(
-        'wider() the column "ID" already exists',
+        'wider() output columns "id" and "ID" refer to the same column',
       );
     } finally {
       await sdb.close();
@@ -373,7 +373,7 @@ test.each([
       { label: second, value: 4 },
     ]);
     await expect(table.wider("label", "value").run()).rejects.toThrow(
-      /wider\(\) the column .* already exists/,
+      /wider\(\) output columns .* refer to the same column/,
     );
   } finally {
     await sdb.close();

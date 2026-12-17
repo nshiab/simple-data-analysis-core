@@ -547,7 +547,7 @@ test("join() rejects collisions outside the shared join key", async () => {
   const left = sdb.newTable().loadArray([{ id: 1, tag: "A" }]);
   const right = sdb.newTable().loadArray([{ ID: 2, TAG: "B" }]);
   await expect(left.join(right, { on: "id" }).run()).rejects.toThrow(
-    'join() the column "TAG" already exists',
+    'join() output columns "tag" and "TAG" refer to the same column',
   );
   await sdb.close();
 });

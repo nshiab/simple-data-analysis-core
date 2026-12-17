@@ -380,18 +380,22 @@ test("rejects output names that would collide with another column", async () => 
 });
 
 test.each([
-  { keyColumn: "Snapshot" },
-  { valueColumn: "snapshot" },
-  { keyColumn: "name", valueColumn: "NAME" },
-])("rejects colliding JSON object outputs on an empty table (%j)", async (options) => {
-  const sdb = new SimpleDB();
-  try {
-    await sdb.customQuery("CREATE TABLE snapshots (snapshot JSON)");
-    const table = sdb.newTable("snapshots");
-    await expect(table.unnest("snapshot", options).run()).rejects.toThrow(
-      /unnest\(\) the column .* already exists/,
-    );
-  } finally {
-    await sdb.close();
-  }
-});
+  [{ keyColumn: "Snapshot" }, 'unnest() the column "Snapshot" already exists'],
+  [{ valueColumn: "snapshot" }, 'unnest() the column "snapshot" already exists'],
+  [
+    { keyColumn: "name", valueColumn: "NAME" },
+    'unnest() output columns "name" and "NAME" refer to the same column',
+  ],
+] as const)(
+  "rejects colliding JSON object outputs on an empty table (%j)",
+  async (options, message) => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb.customQuery("CREATE TABLE snapshots (snapshot JSON)");
+      const table = sdb.newTable("snapshots");
+      await expect(table.unnest("snapshot", options).run()).rejects.toThrow(message);
+    } finally {
+      await sdb.close();
+    }
+  },
+);

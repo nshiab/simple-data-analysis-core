@@ -206,13 +206,13 @@ test("should give the correlation between two specific columns and with a catego
 });
 
 test.each([true, false])(
-  "rejects a grouping name that matches a result column (outputTable: %s)",
+  "rejects conflicting grouping names before looking for numeric pairs (outputTable: %s)",
   async (outputTable) => {
     const sdb = new SimpleDB();
     try {
-      const table = sdb.newTable().loadArray([{ x: 1, y: 2, CORR: "A" }]);
+      const table = sdb.newTable().loadArray([{ CORR: "A" }]);
       await expect(table.correlations({ by: "CORR", outputTable }).run()).rejects.toThrow(
-        'correlations() the column "corr" already exists',
+        'correlations() output columns "CORR" and "corr" refer to the same column',
       );
     } finally {
       await sdb.close();

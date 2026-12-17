@@ -573,16 +573,14 @@ test("should throw when namesTo/valuesTo collides with a remaining column, inste
 });
 
 test.each([
-  ["key", "c1"],
-  ["C2", "value"],
-  ["Key", "key"],
-])("rejects colliding names in longer(%s, %s)", async (key, value) => {
+  ["key", "c1", 'longer() the column "c1" already exists'],
+  ["C2", "value", 'longer() the column "C2" already exists'],
+  ["Key", "key", 'longer() output columns "Key" and "key" refer to the same column'],
+])("rejects colliding names in longer(%s, %s)", async (key, value, message) => {
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable().loadArray([{ c1: 1, c2: 2 }]);
-    await expect(table.longer(["c1", "c2"], key, value).run()).rejects.toThrow(
-      /longer\(\) the column .* already exists/,
-    );
+    await expect(table.longer(["c1", "c2"], key, value).run()).rejects.toThrow(message);
   } finally {
     await sdb.close();
   }

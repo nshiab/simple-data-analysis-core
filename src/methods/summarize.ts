@@ -1,6 +1,7 @@
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import foldIdentifier from "../helpers/foldIdentifier.ts";
+import getColumnNameMap from "../helpers/getColumnNameMap.ts";
 import getStatExpression, {
   allStats,
   isTemporalStatType,
@@ -104,7 +105,7 @@ function getSummarizeColumns(options: SummarizeOptions, types: TableSchema = {})
 
   // Before queueing, only the requested names are available for the keepRows
   // check. At execution use the schema's spelling for type lookups and labels.
-  const names = new Map(Object.keys(types).map((name) => [foldIdentifier(name), name]));
+  const names = getColumnNameMap(types);
   const selected: string[] = [];
   for (const column of stringToArray(options.columns)) {
     const key = foldIdentifier(column);

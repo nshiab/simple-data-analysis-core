@@ -298,7 +298,7 @@ test("should throw when the generated right geometry name already exists", async
   await assertRejects(
     () => prov.getColumns(),
     Error,
-    'joinGeo() the column "geomPoly" already exists',
+    'joinGeo() output columns "GEOMPOLY" and "geomPoly" refer to the same column',
   );
   await sdb.close();
 });

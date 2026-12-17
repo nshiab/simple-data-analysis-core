@@ -620,6 +620,6 @@ test("fuzzyJoin() rejects a similarity column that conflicts with a right field"
   const right = sdb.newTable().loadArray([{ candidate: "Alise", score: 1 }]);
   await expect(
     left.fuzzyJoin(right, "name", "candidate", 80, { similarityColumn: "SCORE" }).run(),
-  ).rejects.toThrow('fuzzyJoin() the column "SCORE" already exists');
+  ).rejects.toThrow('fuzzyJoin() output columns "score" and "SCORE" refer to the same column');
   await sdb.close();
 });

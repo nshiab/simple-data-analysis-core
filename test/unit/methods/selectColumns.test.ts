@@ -215,7 +215,7 @@ test("rejects duplicate projections even if casing differs", async () => {
   try {
     const table = sdb.newTable().loadArray([{ id: 1 }]);
     await expect(table.selectColumns(["id", "ID"]).run()).rejects.toThrow(
-      'selectColumns() the column "ID" already exists',
+      'selectColumns() output columns "id" and "ID" refer to the same column',
     );
   } finally {
     await sdb.close();

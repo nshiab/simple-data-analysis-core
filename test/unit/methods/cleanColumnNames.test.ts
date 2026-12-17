@@ -24,7 +24,7 @@ test("rejects columns that would have the same cleaned name", async () => {
   try {
     const table = sdb.newTable().loadArray([{ "First Name": "A", first_name: "B" }]);
     await expect(table.cleanColumnNames().run()).rejects.toThrow(
-      'cleanColumnNames() the column "firstName" already exists',
+      'cleanColumnNames() output columns "firstName" and "firstName" refer to the same column',
     );
   } finally {
     await sdb.close();

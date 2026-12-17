@@ -21,7 +21,8 @@ export default function assertNewColumns(
   newColumns: string[],
   method: string,
 ): void {
-  const used = new Set(Object.keys(schema).map(foldIdentifier));
+  const existing = new Set(Object.keys(schema).map(foldIdentifier));
+  const outputs = new Map<string, string>();
   for (const column of newColumns) {
     if (column.length === 0 || column.includes("\0")) {
       throw new Error(
@@ -29,11 +30,17 @@ export default function assertNewColumns(
       );
     }
     const name = foldIdentifier(column);
-    if (used.has(name)) {
+    if (existing.has(name)) {
       throw new Error(
         `${method} the column ${quoteIdentifier(column)} already exists. Choose a different name or remove the existing column first with removeColumns().`,
       );
     }
-    used.add(name);
+    const duplicate = outputs.get(name);
+    if (duplicate !== undefined) {
+      throw new Error(
+        `${method} output columns ${quoteIdentifier(duplicate)} and ${quoteIdentifier(column)} refer to the same column. Choose distinct output names.`,
+      );
+    }
+    outputs.set(name, column);
   }
 }

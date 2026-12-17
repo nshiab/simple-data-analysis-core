@@ -121,7 +121,7 @@ test("rejects duplicate targets after an earlier rename", async () => {
       .loadArray([{ a: 1, b: 2 }])
       .renameColumns({ a: "first" });
     await expect(table.renameColumns({ first: "total", b: "TOTAL" }).run()).rejects.toThrow(
-      'renameColumns() the column "TOTAL" already exists',
+      'renameColumns() output columns "total" and "TOTAL" refer to the same column',
     );
   } finally {
     await sdb.close();
@@ -166,7 +166,7 @@ test.each([true, false])(
     try {
       const table = sdb.newTable().loadArray([{ id: 1 }]);
       await expect(table.renameColumns({ id: "a", ID: "b" }, { strict }).run()).rejects.toThrow(
-        'renameColumns() the column "ID" already exists',
+        'renameColumns() cannot rename the source column "ID" more than once',
       );
     } finally {
       await sdb.close();

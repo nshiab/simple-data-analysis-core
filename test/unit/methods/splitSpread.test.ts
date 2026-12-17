@@ -180,7 +180,7 @@ test("rejects duplicate targets even when part counts are unchecked", async () =
     const table = sdb.newTable().loadArray([{ text: "a,b" }]);
     await expect(
       table.splitSpread("text", ",", ["part", "PART"], { strict: false }).run(),
-    ).rejects.toThrow('splitSpread() the column "PART" already exists');
+    ).rejects.toThrow('splitSpread() output columns "part" and "PART" refer to the same column');
   } finally {
     await sdb.close();
   }
