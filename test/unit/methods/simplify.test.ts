@@ -64,6 +64,47 @@ test("simplify preserves polygon types and projection for later spatial operatio
   }
 });
 
+test("simplify keeps every unnested polygon in order when user row IDs repeat or are null", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ RowId: 7 }, { RowId: null }])
+      .addColumn(
+        "shape",
+        "geometry('EPSG:4326')",
+        "ST_GeomFromText('MULTIPOLYGON (((0 0, 2 0, 2 2, 0 2, 0 0)), ((3 0, 5 0, 5 2, 3 2, 3 0)))')",
+      )
+      .unnestGeo("shape")
+      .simplify(0.01)
+      .addColumn("leftEdge", "double", "ST_XMin(geom)")
+      .removeColumns("geom");
+    expect(await table.getData()).toStrictEqual([
+      { RowId: 7, leftEdge: 0 },
+      { RowId: 7, leftEdge: 3 },
+      { RowId: null, leftEdge: 0 },
+      { RowId: null, leftEdge: 3 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("simplify preserves the projection and column name on an empty table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 1 }])
+      .addColumn("shape", "geometry('EPSG:3857')", "ST_MakeEnvelope(0, 0, 1, 1)")
+      .filter("FALSE")
+      .simplify(0.01, { column: "SHAPE" });
+    expect((await table.getTypes()).shape).toBe("GEOMETRY('EPSG:3857')");
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should simplify the geometries", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
