@@ -8,6 +8,7 @@ export default function loadFilePaths(table: SimpleTable, patterns: string | str
   const absolutePatterns = stringToArray(patterns).map((pattern) => parseValue(resolve(pattern)));
   queueOp(table, {
     kind: "source",
+    vssColumns: "clear",
     method: "loadFilePaths()",
     parameters: { patterns },
     schema: { path: "VARCHAR" },

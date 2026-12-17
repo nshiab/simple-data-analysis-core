@@ -22,7 +22,7 @@ The database, table or DuckDB connection that needs the extension.
 
 ### name
 
-`"spatial"` \| `"vss"` \| `"fts"` \| `"sqlite"` \| `"httpfs"` \| `"osmium"` \| `"rapidfuzz"`
+`"vss"` \| `"fts"` \| `"spatial"` \| `"sqlite"` \| `"httpfs"` \| `"osmium"` \| `"rapidfuzz"`
 
 The extension to load.
 

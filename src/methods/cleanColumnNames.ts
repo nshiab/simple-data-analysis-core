@@ -7,6 +7,7 @@ import type SimpleTable from "../class/SimpleTable.ts";
 export default function cleanColumnNames(simpleTable: SimpleTable) {
   queueOp(simpleTable, {
     kind: "fusable",
+    vssColumns: camelCase,
     method: "cleanColumnNames()",
     parameters: {},
     needsSchema: true,

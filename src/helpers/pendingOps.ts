@@ -1,4 +1,10 @@
 import type { DuckDBValue } from "@duckdb/node-api";
+import type { VssColumnChange } from "./updateVssIndexes.ts";
+
+type IndexChanges = {
+  /** Effect on stored vector index definitions after the operation succeeds. */
+  vssColumns?: VssColumnChange;
+};
 
 /**
  * The types of a table's schema, as returned by DESCRIBE: column names mapped
@@ -16,7 +22,7 @@ export type MaterializedInputSelect = {
  * in the same segment compose as CTEs. A preparation callback starts a new
  * segment after the preceding steps materialize.
  */
-export type FusableOp = {
+export type FusableOp = IndexChanges & {
   kind: "fusable";
   /** The SDA method that queued the operation (e.g., "filter()"). */
   method: string;
@@ -83,7 +89,7 @@ export type FusableOp = {
  * A queued operation that starts a fused segment from an external relational
  * source instead of consuming the target table's current contents.
  */
-export type SourceOp = {
+export type SourceOp = IndexChanges & {
   kind: "source";
   /** The SDA method that queued the source (e.g., "loadData()"). */
   method: string;
@@ -112,7 +118,7 @@ export type RelationalOp = SourceOp | FusableOp;
  * be expressed as a single SELECT). Barriers execute in order between fused
  * segments.
  */
-export type BarrierOp = {
+export type BarrierOp = IndexChanges & {
   kind: "barrier";
   /** The SDA method that queued the operation (e.g., "loadData()"). */
   method: string;

@@ -15,6 +15,7 @@ export default function renameColumns(
   options = { ...options };
   queueOp(simpleTable, {
     kind: "fusable",
+    vssColumns: { rename: names },
     method: "renameColumns()",
     parameters: { names, options },
     needsSchema: true,

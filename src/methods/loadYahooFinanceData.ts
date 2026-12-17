@@ -65,6 +65,7 @@ export default function loadYahooFinanceData(
 
   queueOp(table, {
     kind: "barrier",
+    vssColumns: "clear",
     method: "loadYahooFinanceData()",
     parameters: request,
     execute: () => executeLoadYahooFinanceData(table, request),

@@ -1,3 +1,4 @@
+import updateVssIndexes from "../helpers/updateVssIndexes.ts";
 import ensureSpatial from "../helpers/ensureSpatial.ts";
 import prepareGeometry from "../helpers/prepareGeometry.ts";
 import geometryFromJSON from "../helpers/geometryFromJSON.ts";
@@ -119,6 +120,7 @@ async function executeUpdateWithJS(
 
   try {
     let first = true;
+    let retainedColumns: string[] = [];
     let accumulatorSchema: string | undefined;
     let lastRowid = -1n;
     let sawRows = false;
@@ -163,6 +165,9 @@ async function executeUpdateWithJS(
         continue;
       }
       const keys = Object.keys(modified[0]);
+      if (first && simpleTable.indexes.length) {
+        retainedColumns = keys.filter((key) => source.types.has(key));
+      }
       for (const key of Object.keys(options.columnTypes ?? {})) {
         if (!keys.includes(key)) {
           throw new Error(`Unknown column ${JSON.stringify(key)} in updateWithJS columnTypes.`);
@@ -281,6 +286,7 @@ ALTER TABLE ${prefix}.${quoteIdentifier(accumulator)} RENAME TO ${quoteIdentifie
         simpleTable.name,
       )};`,
     );
+    updateVssIndexes(simpleTable, { keep: retainedColumns });
   } finally {
     await simpleTable.sdb.customQuery(
       `DROP TABLE IF EXISTS ${quoteIdentifier(accumulator)};

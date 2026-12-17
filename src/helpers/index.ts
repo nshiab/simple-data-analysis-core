@@ -16,6 +16,7 @@
 export { default as assertNewColumns } from "./assertNewColumns.ts";
 export { default as createDirectory } from "./createDirectory.ts";
 export { default as ensureExtension } from "./ensureExtension.ts";
+export { default as foldIdentifier } from "./foldIdentifier.ts";
 export { default as formatNumber } from "./formatNumber.ts";
 export { default as mergeOptions } from "./mergeOptions.ts";
 export { default as parseValue } from "./parseValue.ts";

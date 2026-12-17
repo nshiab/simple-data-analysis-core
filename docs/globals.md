@@ -21,6 +21,7 @@ Combined API reference for `@nshiab/simple-data-analysis-core` and its `/helpers
 - [assertNewColumns](functions/assertNewColumns.md)
 - [createDirectory](functions/createDirectory.md)
 - [ensureExtension](functions/ensureExtension.md)
+- [foldIdentifier](functions/foldIdentifier.md)
 - [formatNumber](functions/formatNumber.md)
 - [mergeOptions](functions/mergeOptions.md)
 - [parseValue](functions/parseValue.md)

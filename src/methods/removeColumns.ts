@@ -7,6 +7,7 @@ export default function removeColumns(simpleTable: SimpleTable, columns: string 
   const cols = stringToArray(columns);
   queueOp(simpleTable, {
     kind: "fusable",
+    vssColumns: { remove: cols },
     method: "removeColumns()",
     parameters: { columns },
     needsSchema: false,

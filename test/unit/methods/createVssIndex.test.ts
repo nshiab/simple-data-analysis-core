@@ -242,3 +242,109 @@ test("reuses a physical index on a mixed-case table created with customQuery", a
     await sdb.close();
   }
 });
+
+test("a removed vector does not pass its index to a new column with the same name", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("vectors");
+    await table
+      .loadArray([{ id: 1, vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } })
+      .createVssIndex("VECTOR", { M: 8 })
+      .run();
+    table.removeColumns("Vector").addColumn("vector", "FLOAT[2]", "[2, 3]");
+    expect(table.indexes).toHaveLength(1);
+    await table.run();
+    expect(table.indexes).toStrictEqual([]);
+    const indexes = () =>
+      sdb.customQuery("SELECT index_name FROM duckdb_indexes() WHERE table_name = 'vectors'", {
+        returnData: true,
+      });
+    expect(await indexes()).toStrictEqual([]);
+    await table.createVssIndex("vector", { M: 16 }).run();
+    expect(table.indexes).toMatchObject([{ column: "vector", options: { M: 16 } }]);
+    expect(await indexes()).toStrictEqual([{ index_name: table.indexes[0].name }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a VSS definition follows simultaneous renames and retained columns", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("vectors");
+    await table
+      .loadArray([{ id: 1, vector: [1, 2], spare: 0 }], { columnTypes: { vector: "FLOAT[2]" } })
+      .createVssIndex("VECTOR", { efSearch: 64 })
+      .removeColumns("spare")
+      .selectColumns(["id", "Vector"])
+      .renameColumns({ vector: "id", id: "vector" })
+      .renameColumns({ ID: "New vector" })
+      .cleanColumnNames()
+      .run();
+    expect(table.indexes).toMatchObject([{ column: "newVector", options: { efSearch: 64 } }]);
+    await table.selectColumns("vector").run();
+    expect(table.indexes).toStrictEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("only successful operations update VSS definitions when a chain fails", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("vectors");
+    await table
+      .loadArray([{ id: 1, vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } })
+      .createVssIndex("vector")
+      .run();
+    await expect(
+      table.renameColumns({ vector: "vec" }).removeColumns(["vec", "missing"]).run(),
+    ).rejects.toThrow();
+    expect(table.indexes).toMatchObject([{ column: "vec" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("changing or replacing the indexed vector drops its definition", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("vectors");
+    const load = () =>
+      table
+        .loadArray([{ id: 1, vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } })
+        .createVssIndex("VECTOR");
+    await load().convert({ vector: "string" }).run();
+    expect(table.indexes).toStrictEqual([]);
+    await load().summarize({ columns: "id", stats: "sum" }).run();
+    expect(table.indexes).toStrictEqual([]);
+    await load()
+      .updateWithJS((rows) => rows.map(({ id }) => ({ id })))
+      .run();
+    expect(table.indexes).toStrictEqual([]);
+    await load()
+      .loadArray([{ id: 2, vector: [3, 4] }], { columnTypes: { vector: "FLOAT[2]" } })
+      .run();
+    expect(table.indexes).toStrictEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("removing a vector leaves the full-text index definition alone", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("articles");
+    await table
+      .loadArray([{ id: 1, title: "News", vector: [1, 2] }], {
+        columnTypes: { vector: "FLOAT[2]" },
+      })
+      .createFtsIndex("id", "title")
+      .createVssIndex("vector")
+      .removeColumns("vector")
+      .run();
+    expect(table.indexes).toMatchObject([{ kind: "fts", idColumn: "id", textColumn: "title" }]);
+  } finally {
+    await sdb.close();
+  }
+});

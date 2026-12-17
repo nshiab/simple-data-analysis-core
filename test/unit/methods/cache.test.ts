@@ -1969,3 +1969,45 @@ test("cache excludes unrelated JSON unnest queued outside its callback", async (
     await sdb.close();
   }
 });
+
+for (const change of ["remove", "replace", "rename", "retain"]) {
+  test(`cache restores VSS definitions after a column change (${change}) without recomputing`, async () => {
+    let runs = 0;
+    const compute = (table: SimpleTable) => {
+      runs++;
+      table
+        .loadArray([{ id: 1, vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } })
+        .createVssIndex("VECTOR", { M: 8 });
+      if (change === "remove") table.removeColumns("vector");
+      if (change === "replace")
+        table.removeColumns("vector").addColumn("vector", "FLOAT[2]", "[2, 3]");
+      if (change === "rename") table.renameColumns({ Vector: "embedding" });
+      if (change === "retain") table.addColumn("label", "string", "'test'");
+    };
+    const indexed = change === "rename" || change === "retain";
+    for (const restored of [false, true]) {
+      const sdb = new SimpleDB();
+      try {
+        const table = sdb.newTable(`cachedVectors_${change}`);
+        await table.cache(compute);
+        expect(runs).toBe(1);
+        if (indexed) {
+          expect(table.indexes).toMatchObject([
+            {
+              column: change === "rename" ? "embedding" : "VECTOR",
+              options: { M: 8 },
+            },
+          ]);
+        } else {
+          expect(table.indexes).toStrictEqual([]);
+        }
+        const indexes = await sdb.customQuery("SELECT index_name FROM duckdb_indexes()", {
+          returnData: true,
+        });
+        expect(indexes).toHaveLength(restored && indexed ? 1 : 0);
+      } finally {
+        await sdb.close();
+      }
+    }
+  });
+}

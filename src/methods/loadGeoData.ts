@@ -36,6 +36,7 @@ export default function loadGeoData(
   }
   queueOp(simpleTable, {
     kind: "barrier",
+    vssColumns: "clear",
     method: "loadGeoData()",
     parameters: { file, options },
     execute: () => executeLoadGeoData(simpleTable, file, options),

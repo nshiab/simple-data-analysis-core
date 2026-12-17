@@ -37,6 +37,7 @@ export default function setTypes(
   types = structuredClone(types);
   queueOp(simpleTable, {
     kind: "barrier",
+    vssColumns: "clear",
     method: "setTypes()",
     parameters: { types },
     execute: async () => {

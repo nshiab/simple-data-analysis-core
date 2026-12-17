@@ -39,6 +39,7 @@ export default function loadStatCanData(
 
   queueOp(table, {
     kind: "barrier",
+    vssColumns: "clear",
     method: "loadStatCanData()",
     parameters,
     execute: () => executeLoadStatCanData(table, pid, lang, options, parameters),
