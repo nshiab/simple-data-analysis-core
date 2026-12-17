@@ -1,6 +1,7 @@
 import { test, expect, vi } from "vite-plus/test";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
+import type SimpleTable from "../../../src/class/SimpleTable.ts";
 
 test("should successfully create a VSS index", async () => {
   const sdb = new SimpleDB();
@@ -155,6 +156,80 @@ test("uses and rebuilds HNSW indexes independently for each column", async () =>
     await sdb.close();
   }
 });
+
+test.each([true, false])(
+  "rebuilding a vector index leaves its cached copy on another table intact (overwrite: %s)",
+  async (overwrite) => {
+    const sdb = new SimpleDB();
+    try {
+      const compute = (table: SimpleTable) => {
+        table
+          .loadArray([{ id: 1, a: [1, 0], b: [0, 1] }], {
+            columnTypes: { a: "FLOAT[2]", b: "FLOAT[2]" },
+          })
+          .createVssIndex("a", { M: 8 })
+          .createVssIndex("b", { M: 16 });
+      };
+      const songs = sdb.newTable("clips");
+      await songs.cache(compute);
+      await songs.removeColumns("id").run();
+      await songs.renameTable("songs");
+      const clips = sdb.newTable("clips");
+      await clips.cache(compute);
+      expect(songs.indexes).toStrictEqual(clips.indexes);
+      const clipIndexes = () =>
+        sdb.customQuery(
+          "SELECT index_name, index_oid FROM duckdb_indexes() WHERE table_name = 'clips' ORDER BY index_name",
+          { returnData: true },
+        );
+      const before = await clipIndexes();
+      expect(before).toHaveLength(2);
+
+      await songs.createVssIndex("a", { overwrite, M: 32 }).run();
+
+      expect(await clipIndexes()).toStrictEqual(before);
+      expect(songs.indexes[0].name).not.toBe(clips.indexes[0].name);
+      expect(songs.indexes[1]).toStrictEqual(clips.indexes[1]);
+      expect(
+        await sdb.customQuery(
+          String.raw`SELECT index_name, regexp_extract(sql, '\bM\s*=\s*(\d+)', 1, 'i') AS m
+          FROM duckdb_indexes() WHERE table_name = 'songs'`,
+          { returnData: true },
+        ),
+      ).toStrictEqual([{ index_name: songs.indexes[0].name, m: overwrite ? "32" : "8" }]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test.each([":memory:", "vectors.duckdb"])(
+  "overwriting a vector index in %s leaves a same-named temporary index intact",
+  async (file) => {
+    const sdb = new SimpleDB({ file });
+    try {
+      const table = sdb.newTable("clips");
+      await table
+        .loadArray([{ vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } })
+        .createVssIndex("vector")
+        .run();
+      const name = table.indexes[0].name;
+      await sdb.customQuery(
+        `CREATE TEMP TABLE scratch (id INTEGER); CREATE INDEX "${name}" ON scratch(id)`,
+      );
+
+      await table.createVssIndex("vector", { overwrite: true }).run();
+
+      expect(
+        await sdb.customQuery("SELECT table_name FROM duckdb_indexes() ORDER BY table_name", {
+          returnData: true,
+        }),
+      ).toStrictEqual([{ table_name: "clips" }, { table_name: "scratch" }]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
 
 test("table names with the same camel case get separate vector indexes", async () => {
   const sdb = new SimpleDB();
