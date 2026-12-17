@@ -124,3 +124,38 @@ test("should throw when the new column name already exists, instead of silently 
 
   await sdb.close();
 });
+
+test("accumulate uses input order when user rowids repeat or are null", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { rowid: 7, ROWID_1: 4, amount: 10, category: "a" },
+      { rowid: 7, ROWID_1: 3, amount: 20, category: "a" },
+      { rowid: null, ROWID_1: 2, amount: 5, category: "b" },
+      { rowid: 1, ROWID_1: 1, amount: 2, category: "a" },
+    ];
+    const table = sdb
+      .newTable()
+      .loadArray(rows)
+      .accumulate("amount", "total")
+      .accumulate("amount", "subtotal", { by: "category" });
+    expect(await table.getData()).toStrictEqual(
+      rows.map((row, i) => ({ ...row, total: [10, 30, 35, 37][i], subtotal: [10, 30, 5, 32][i] })),
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("accumulate preserves input order when creating a column named RowID", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ value: 40 }, { value: -30 }]);
+    expect(await table.accumulate("value", "RowID").getData()).toStrictEqual([
+      { value: 40, RowID: 40 },
+      { value: -30, RowID: 10 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});

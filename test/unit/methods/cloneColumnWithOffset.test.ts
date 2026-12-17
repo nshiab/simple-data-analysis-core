@@ -1515,3 +1515,42 @@ test("should throw when the new column name already exists, instead of silently 
 
   await sdb.close();
 });
+
+test("cloneColumnWithOffset follows input order within groups despite a user RowId", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { RowId: 9, group: "a", value: "first" },
+      { RowId: null, group: "b", value: "second" },
+      { RowId: 1, group: "a", value: "third" },
+      { RowId: 4, group: "b", value: "fourth" },
+    ];
+    const table = sdb
+      .newTable()
+      .loadArray(rows)
+      .cloneColumnWithOffset("value", "next")
+      .cloneColumnWithOffset("value", "nextInGroup", { by: "group" });
+    expect(await table.getData()).toStrictEqual([
+      { ...rows[0], next: "second", nextInGroup: "third" },
+      { ...rows[2], next: "fourth", nextInGroup: null },
+      { ...rows[1], next: "third", nextInGroup: "fourth" },
+      { ...rows[3], next: null, nextInGroup: null },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("cloneColumnWithOffset preserves input order when creating a column named rowid", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ value: 0 }, { value: 20 }, { value: 10 }]);
+    expect(await table.cloneColumnWithOffset("value", "rowid").getData()).toStrictEqual([
+      { value: 0, rowid: 20 },
+      { value: 20, rowid: 10 },
+      { value: 10, rowid: null },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});

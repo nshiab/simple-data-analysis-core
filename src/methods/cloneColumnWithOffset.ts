@@ -1,3 +1,4 @@
+import orderedTableSource from "../helpers/orderedTableSource.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
@@ -15,34 +16,34 @@ export default function cloneColumnWithOffset(
     by?: string | string[];
   } = {},
 ) {
-  // The offset is based on rowid, which only exists on the materialized
-  // table, not on the output of a fused step: it executes as a barrier.
+  // Materialize prior steps before reading the input row order.
   options = structuredClone(options);
   queueOp(simpleTable, {
     kind: "barrier",
     method: "cloneColumnWithOffset()",
     parameters: { column, newColumn, options },
     execute: async () => {
-      assertNewColumns(await simpleTable.getTypes(), [newColumn], "cloneColumnWithOffset()");
+      const types = await simpleTable.getTypes();
+      assertNewColumns(types, [newColumn], "cloneColumnWithOffset()");
 
       const offset = options.offset ?? 1;
       const by = options.by ? stringToArray(options.by) : [];
-      const partition =
-        by.length > 0 ? `PARTITION BY ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")}` : "";
+      const { from, order, projection } = orderedTableSource(simpleTable.name, [
+        ...Object.keys(types),
+        column,
+        newColumn,
+        ...by,
+      ]);
+      const groups = by.map(quoteIdentifier);
+      const partition = groups.length ? `PARTITION BY ${groups.join(", ")}` : "";
 
       await queryDB(
         simpleTable,
-        `CREATE OR REPLACE TABLE ${quoteIdentifier(
-          simpleTable.name,
-        )} AS SELECT *, LEAD(${quoteIdentifier(
-          column,
-        )}, ${offset}) OVER(${partition} ORDER BY rowid) AS ${quoteIdentifier(
-          newColumn,
-        )} FROM ${quoteIdentifier(simpleTable.name)}${
-          by.length > 0
-            ? ` ORDER BY ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")}, rowid`
-            : ` ORDER BY rowid`
-        };`,
+        `CREATE OR REPLACE TABLE ${quoteIdentifier(simpleTable.name)} AS
+         SELECT ${projection}, LEAD(${quoteIdentifier(column)}, ${offset})
+           OVER (${partition} ORDER BY ${order}) AS ${quoteIdentifier(newColumn)}
+         FROM ${from}
+         ORDER BY ${[...groups, order].join(", ")};`,
         mergeOptions(simpleTable, {
           table: simpleTable.name,
           method: "cloneColumnWithOffset()",
