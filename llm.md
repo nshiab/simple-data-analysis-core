@@ -10809,8 +10809,8 @@ await table.removeTable();
 
 Defined in: [src/class/SimpleTable.ts:360](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L360)
 
-Renames the current table.
-The new name must not belong to another registered table, ignoring ASCII letter case.
+Renames the current table to an unused name (case-insensitive for A–Z).
+Renaming drops its full-text index. Pass any custom settings again on the next [bm25](#bm25) call.
 
 ###### Parameters
 

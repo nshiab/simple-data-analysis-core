@@ -344,8 +344,8 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Renames the current table.
-   * The new name must not belong to another registered table, ignoring ASCII letter case.
+   * Renames the current table to an unused name (case-insensitive for A–Z).
+   * Renaming drops its full-text index. Pass any custom settings again on the next {@link bm25} call.
    *
    * @example
    * ```ts
