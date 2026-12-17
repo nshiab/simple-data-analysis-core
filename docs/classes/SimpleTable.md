@@ -6,7 +6,7 @@
 
 # Class: SimpleTable
 
-Defined in: [src/class/SimpleTable.ts:224](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L224)
+Defined in: [src/class/SimpleTable.ts:222](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L222)
 
 IMPORTANT: When extending this class, always use `this.sdb.newTable()` to
 create new tables instead of `new SimpleTable(...)` directly. This ensures
@@ -15,8 +15,6 @@ own table type back.
 
 Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
 SimpleTable instances are typically created via a SimpleDB instance.
-New columns need unused names. Names are case-insensitive for A–Z only,
-so `id` and `ID` conflict, while `É` and `é` are distinct.
 
 ## Examples
 
@@ -59,7 +57,7 @@ await sdb.close();
 
 > **new SimpleTable**(`name`, `simpleDB`, `options?`): `SimpleTable`
 
-Defined in: [src/class/SimpleTable.ts:302](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L302)
+Defined in: [src/class/SimpleTable.ts:300](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L300)
 
 Creates an instance of SimpleTable.
 
@@ -462,7 +460,7 @@ A flag indicating whether to include data types when logging a table.
 
 > **indexes**: (\{ `column`: `string`; `kind`: `"vss"`; `name`: `string`; `options`: \{ `efConstruction?`: `number`; `efSearch?`: `number`; `M?`: `number`; \}; \} \| \{ `idColumn`: `string`; `kind`: `"fts"`; `name`: `string`; `options`: \{ `ignore?`: `string`; `lower?`: `boolean`; `stemmer?`: `string`; `stopwords?`: `string`; `stripAccents?`: `boolean`; \}; `textColumn`: `string`; \})[]
 
-Defined in: [src/class/SimpleTable.ts:251](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L251)
+Defined in: [src/class/SimpleTable.ts:249](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L249)
 
 The definitions of the indexes belonging to the table, if any. Do not
 mutate this array directly.
@@ -484,7 +482,7 @@ console.log(table.indexes);
 
 > **sdb**: [`SimpleDB`](SimpleDB.md)
 
-Defined in: [src/class/SimpleTable.ts:289](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L289)
+Defined in: [src/class/SimpleTable.ts:287](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L287)
 
 The SimpleDB instance that created this table.
 

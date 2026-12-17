@@ -8,7 +8,7 @@
 
 > **replace**(`columns`, `replacements`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5261](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5261)
+Defined in: [src/class/SimpleTable.ts:5259](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5259)
 
 Replaces specified strings in the selected columns.
 Use `["all"]` to target a column literally named `all`.

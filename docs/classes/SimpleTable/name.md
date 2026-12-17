@@ -10,7 +10,7 @@
 
 > **get** **name**(): `string`
 
-Defined in: [src/class/SimpleTable.ts:236](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L236)
+Defined in: [src/class/SimpleTable.ts:234](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L234)
 
 Name of the table in the database.
 

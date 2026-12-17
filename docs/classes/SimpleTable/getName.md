@@ -8,7 +8,7 @@
 
 > **getName**(): `string`
 
-Defined in: [src/class/SimpleTable.ts:7449](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7449)
+Defined in: [src/class/SimpleTable.ts:7447](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7447)
 
 Returns the name of the table.
 
