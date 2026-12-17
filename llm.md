@@ -4622,7 +4622,7 @@ await table.unnestGeo().log();
 ```
 
 ```ts
-// Unnest geometries in a specific column named 'multiGeom'
+// Each part stays in the 'multiGeom' column.
 await table.unnestGeo("multiGeom").log();
 ```
 

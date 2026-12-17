@@ -9154,7 +9154,7 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Unnest geometries in a specific column named 'multiGeom'
+   * // Each part stays in the 'multiGeom' column.
    * await table.unnestGeo("multiGeom").log();
    * ```
    * @param column - The name of the column storing the geometries to be unnested. If omitted, the method will automatically attempt to find a geometry column.
