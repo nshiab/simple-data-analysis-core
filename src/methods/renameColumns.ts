@@ -20,7 +20,9 @@ export default function renameColumns(
     buildSelect: (input, schema) => {
       // Check the final projection so a swap or a case-only rename is valid.
       const retained = new Map(Object.keys(schema).map((name) => [foldIdentifier(name), name]));
-      const sourceNames = Object.keys(names);
+      const sourceNames = Object.keys(names).filter(
+        (source) => options.strict !== false || retained.has(foldIdentifier(source)),
+      );
       assertNewColumns({}, sourceNames, "renameColumns()");
       if (options.strict !== false) {
         const sources = sourceNames.map((source) => retained.get(foldIdentifier(source)) ?? source);
@@ -28,8 +30,9 @@ export default function renameColumns(
       }
       const targets: string[] = [];
       const renames: string[] = [];
-      for (const [source, target] of Object.entries(names)) {
-        if (!retained.delete(foldIdentifier(source))) continue;
+      for (const source of sourceNames) {
+        retained.delete(foldIdentifier(source));
+        const target = names[source];
         targets.push(target);
         renames.push(`${quoteIdentifier(source)} AS ${quoteIdentifier(target)}`);
       }

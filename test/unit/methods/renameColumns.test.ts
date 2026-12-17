@@ -68,13 +68,11 @@ test("should throw when only some source columns exist", async () => {
   await sdb.close();
 });
 
-test("should skip the existence check when strict is false", async () => {
+test("should ignore missing source columns when strict is false", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadData(["test/data/files/data.json"]);
 
-  // "nope" does not exist; with the check off, the rename is silently ignored
-  // by DuckDB and the real column is still renamed.
   table.renameColumns({ key1: "A", nope: "B" }, { strict: false });
   const data = await table.getData();
 
@@ -144,17 +142,37 @@ test("validates only names that coexist after simultaneous renames", async () =>
   }
 });
 
-test("rejects two renames of the same source even when casing differs", async () => {
+test("ignores all spellings of a missing source before checking for collisions", async () => {
   const sdb = new SimpleDB();
   try {
-    const table = sdb.newTable().loadArray([{ id: 1 }]);
-    await expect(table.renameColumns({ id: "a", ID: "b" }).run()).rejects.toThrow(
-      'renameColumns() the column "ID" already exists',
-    );
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 1, foo: 2 }])
+      .removeColumns("foo");
+    const names = { foo: "id", FOO: "label" };
+    expect(await table.renameColumns(names, { strict: false }).getData()).toEqual([{ id: 1 }]);
+    expect(
+      await table.renameColumns({ ...names, ID: "label" }, { strict: false }).getData(),
+    ).toEqual([{ label: 1 }]);
   } finally {
     await sdb.close();
   }
 });
+
+test.each([true, false])(
+  "rejects two renames of the same source with strict: %s",
+  async (strict) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ id: 1 }]);
+      await expect(table.renameColumns({ id: "a", ID: "b" }, { strict }).run()).rejects.toThrow(
+        'renameColumns() the column "ID" already exists',
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);
 
 test.each(["constructor", "__proto__"])(
   "rejects a missing inherited source name %s",

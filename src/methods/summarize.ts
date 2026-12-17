@@ -96,17 +96,23 @@ export default function summarize(
 
 function getSummarizeColumns(options: SummarizeOptions, types: TableSchema = {}): string[] {
   const by = options.by ? stringToArray(options.by) : [];
+  const seen = new Set(by.map(foldIdentifier));
   if (options.columns === "all") {
-    const groups = new Set(by.map(foldIdentifier));
-    return Object.keys(types).filter((column) => !groups.has(foldIdentifier(column)));
+    return Object.keys(types).filter((column) => !seen.has(foldIdentifier(column)));
   }
-  return [
-    ...new Set(
-      (options.columns ? stringToArray(options.columns) : []).filter(
-        (column) => !by.includes(column),
-      ),
-    ),
-  ];
+  if (!options.columns) return [];
+
+  // Before queueing, only the requested names are available for the keepRows
+  // check. At execution use the schema's spelling for type lookups and labels.
+  const names = new Map(Object.keys(types).map((name) => [foldIdentifier(name), name]));
+  const selected: string[] = [];
+  for (const column of stringToArray(options.columns)) {
+    const key = foldIdentifier(column);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.push(names.get(key) ?? column);
+  }
+  return selected;
 }
 
 function assertKeepRows(options: SummarizeOptions, columns: string[]): void {
