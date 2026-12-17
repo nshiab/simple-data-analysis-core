@@ -90,11 +90,11 @@ async function execute(
     } else {
       await connection.run(
         `CREATE TEMP TABLE ${q(statsName)} AS
-         SELECT ordinal::BIGINT AS ${dimension}, min(value)::DOUBLE AS ${minimum},
-           max(value)::DOUBLE AS ${maximum}
+         SELECT u.ordinal::BIGINT AS ${dimension}, min(u.value)::DOUBLE AS ${minimum},
+           max(u.value)::DOUBLE AS ${maximum}
          FROM ${q(prepared.relation)} p,
-           UNNEST(p.${q(prepared.vectorColumn)}::DOUBLE[]) WITH ORDINALITY AS values(value, ordinal)
-         GROUP BY ordinal`,
+           UNNEST(p.${q(prepared.vectorColumn)}::DOUBLE[]) WITH ORDINALITY AS u(value, ordinal)
+         GROUP BY u.ordinal`,
       );
       const invalidStats = Number(
         (

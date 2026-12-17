@@ -73,6 +73,27 @@ test("normalizeVector scales dimensions across rows and preserves ARRAY/LIST sou
   }
 });
 
+test.each([
+  ["features", "value"],
+  ["Value", "ordinal"],
+  ["ORDINAL", "value"],
+])("normalizeVector scales %s and preserves %s despite internal names", async (vector, other) => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { [vector]: [1, 4], [other]: 42 },
+      { [vector]: [3, 2], [other]: 17 },
+    ];
+    const table = sdb.newTable().loadArray(rows, { columnTypes: { [vector]: "FLOAT[2]" } });
+    expect(await table.normalizeVector(vector, "scaled").getData()).toStrictEqual([
+      { ...rows[0], scaled: [0, 1] },
+      { ...rows[1], scaled: [1, 0] },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("normalizeVector handles negative, one-dimensional, duplicate, and extreme finite values", async () => {
   const sdb = new SimpleDB();
   try {
