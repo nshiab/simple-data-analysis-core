@@ -528,7 +528,7 @@ test("should replay interleaved operations across tables in program order", asyn
   const creates = queries.filter((q) => q.includes("CREATE OR REPLACE TABLE"));
   const iFilter = creates.findIndex((q) => q.includes(`"orderA"`) && q.includes("WHERE"));
   const iAddColumn = creates.findIndex((q) => q.includes(`"orderB"`) && q.includes(`"m"`));
-  const iSelect = creates.findIndex((q) => q.includes(`"orderA"`) && q.includes(`SELECT "name"`));
+  const iSelect = creates.findIndex((q) => q.includes(`SELECT "orderA"."name"`));
   assert(iFilter !== -1 && iAddColumn !== -1 && iSelect !== -1);
   assert(iFilter < iAddColumn && iAddColumn < iSelect);
 

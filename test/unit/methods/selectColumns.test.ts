@@ -15,6 +15,35 @@ test("should throw when a column to select does not exist", async () => {
   await sdb.close();
 });
 
+test("a missing column cannot resolve to the previous step's SQL alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 3 }])
+      .addColumn("amount", "integer", "2")
+      .selectColumns("s1")
+      .addColumn("s1", "integer", "3");
+    await expect(table.run()).rejects.toThrow(/"s1".*selectColumns\(\)/s);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("selects real columns matching a SQL alias or containing quotes", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable('items"table')
+      .loadArray([{ S1: 3, 'a"b': 4 }])
+      .addColumn("amount", "integer", "2")
+      .selectColumns(["s1", 'a"b']);
+    expect(await table.getData()).toStrictEqual([{ S1: 3, 'a"b': 4 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should return one column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();

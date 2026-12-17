@@ -25,7 +25,9 @@ export default function selectColumns(simpleTable: SimpleTable, columns: string 
     },
     buildSelect: (input) => {
       assertNewColumns({}, selectedColumns, "selectColumns()");
-      return `SELECT ${selectedColumns.map(quoteIdentifier).join(", ")} FROM ${input}`;
+      // An unqualified name matching the input relation can select the whole row.
+      const projection = selectedColumns.map((column) => `${input}.${quoteIdentifier(column)}`);
+      return `SELECT ${projection.join(", ")} FROM ${input}`;
     },
   });
 }
