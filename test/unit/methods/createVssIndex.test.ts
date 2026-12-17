@@ -1,5 +1,4 @@
 import { test, expect, vi } from "vite-plus/test";
-import { ok as assert } from "node:assert/strict";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 
@@ -24,10 +23,9 @@ test("should successfully create a VSS index", async () => {
   expect(result).toStrictEqual(table);
 
   // Index should be in the indexes array
-  expect(table.indexes).toStrictEqual([
+  expect(table.indexes).toMatchObject([
     {
       kind: "vss",
-      name: "vss_cosine_index_table1",
       column: "embedding",
       options: { efSearch: 512 },
     },
@@ -53,9 +51,7 @@ test("should not recreate index if already exists", async () => {
     })
     .run();
 
-  const indexCountBefore = table.indexes.filter((idx) =>
-    idx.name.includes("vss_cosine_index"),
-  ).length;
+  const indexCountBefore = table.indexes.filter((idx) => idx.kind === "vss").length;
 
   // Try to create the same index again
   await table
@@ -64,9 +60,7 @@ test("should not recreate index if already exists", async () => {
     })
     .run();
 
-  const indexCountAfter = table.indexes.filter((idx) =>
-    idx.name.includes("vss_cosine_index"),
-  ).length;
+  const indexCountAfter = table.indexes.filter((idx) => idx.kind === "vss").length;
 
   // Should have the same number of indexes (no duplicate)
   expect(indexCountBefore).toStrictEqual(indexCountAfter);
@@ -93,23 +87,90 @@ test("should recreate the index with new options when overwrite is true", async 
       .createVssIndex("embedding", { M: 16 })
       .run();
     expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
-      { index_name: "vss_cosine_index_table1", m: "16", ef: "512" },
+      { index_name: table.indexes[0].name, m: "16", ef: "512" },
     ]);
 
     await table.createVssIndex("embedding", { overwrite: true, M: 32, efSearch: 64 }).run();
     await table.createVssIndex("embedding").run();
 
     expect(await sdb.customQuery(catalog, { returnData: true })).toStrictEqual([
-      { index_name: "vss_cosine_index_table1", m: "32", ef: "64" },
+      { index_name: table.indexes[0].name, m: "32", ef: "64" },
     ]);
-    expect(table.indexes).toStrictEqual([
+    expect(table.indexes).toMatchObject([
       {
         kind: "vss",
-        name: "vss_cosine_index_table1",
         column: "embedding",
         options: { M: 32, efSearch: 64 },
       },
     ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("uses and rebuilds HNSW indexes independently for each column", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("clips");
+    await sdb.customQuery(`CREATE TABLE clips AS SELECT i AS id,
+      [1, i]::FLOAT[2] AS "clip-vector", [i, 1]::FLOAT[2] AS clip_vector FROM range(100) t(i)`);
+    await table
+      .createVssIndex("clip-vector", { M: 8 })
+      .createVssIndex("clip_vector", { M: 16 })
+      .run();
+    expect(table.indexes).toMatchObject([
+      { column: "clip-vector", options: { M: 8 } },
+      { column: "clip_vector", options: { M: 16 } },
+    ]);
+
+    const catalog = () =>
+      sdb.customQuery(
+        "SELECT index_name, index_oid FROM duckdb_indexes() WHERE table_name = 'clips' ORDER BY index_name",
+        { returnData: true },
+      );
+    const before = await catalog();
+    expect(before).toHaveLength(2);
+    await table.createVssIndex("CLIP_VECTOR", { M: 32 }).run();
+    expect(await catalog()).toStrictEqual(before);
+    const sibling = table.indexes[1].name;
+    await table.createVssIndex("clip-vector", { overwrite: true, M: 32 }).run();
+    expect(table.indexes).toMatchObject([
+      { column: "clip-vector", options: { M: 32 } },
+      { column: "clip_vector", name: sibling, options: { M: 16 } },
+    ]);
+    const after = await catalog();
+    expect(after).toHaveLength(2);
+    expect(after).not.toStrictEqual(before);
+    expect(after).toContainEqual(before?.find((row) => row.index_name === sibling));
+
+    for (const [i, column] of ["clip-vector", "clip_vector"].entries()) {
+      const plan = await sdb.customQuery(
+        `EXPLAIN (FORMAT JSON) SELECT id FROM clips
+          ORDER BY array_cosine_distance("${column}", [1, 0]::FLOAT[2]) LIMIT 3`,
+        { returnData: true },
+      );
+      expect(plan?.[0].explain_value).toContain(`"HNSW Index": "${table.indexes[i].name}"`);
+    }
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("table names with the same camel case get separate vector indexes", async () => {
+  const sdb = new SimpleDB();
+  try {
+    for (const name of ["data-set", "data_set"]) {
+      await sdb
+        .newTable(name)
+        .loadArray([{ vector: [1, 2] }], { columnTypes: { vector: "FLOAT[2]" } })
+        .createVssIndex("vector")
+        .run();
+    }
+    expect(
+      await sdb.customQuery("SELECT table_name FROM duckdb_indexes() ORDER BY table_name", {
+        returnData: true,
+      }),
+    ).toStrictEqual([{ table_name: "data-set" }, { table_name: "data_set" }]);
   } finally {
     await sdb.close();
   }
@@ -135,7 +196,7 @@ test("should create index when overwrite is true and no index exists", async () 
     .run();
 
   // Index should be created
-  assert(table.indexes.find((idx) => idx.name.includes("vss_cosine_index")) != null);
+  expect(table.indexes).toMatchObject([{ kind: "vss", column: "embedding" }]);
 });
 
 test("should log the drop and creation when overwriting an index with verbose enabled", async () => {
@@ -194,10 +255,9 @@ test("should create index with custom HNSW parameters", async () => {
   // Should return the table for chaining
   expect(result).toStrictEqual(table);
 
-  expect(table.indexes).toStrictEqual([
+  expect(table.indexes).toMatchObject([
     {
       kind: "vss",
-      name: "vss_cosine_index_table1",
       column: "embedding",
       options: { efConstruction: 256, efSearch: 128, M: 32 },
     },

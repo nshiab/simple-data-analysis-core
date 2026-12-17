@@ -555,7 +555,7 @@ test("similarityMahalanobis preserves quoted vectors, exact typed payloads, and 
           "SELECT index_name FROM duckdb_indexes() WHERE table_name = 'source'",
         )
       ).getRowsJS(),
-    ).toStrictEqual([["vss_cosine_index_source"]]);
+    ).toStrictEqual([[indexesBefore[0].name]]);
     expect(await scratchRelations(sdb)).toStrictEqual([]);
   } finally {
     await sdb.close();

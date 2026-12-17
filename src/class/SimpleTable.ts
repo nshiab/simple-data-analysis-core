@@ -241,7 +241,7 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * console.log(table.indexes);
-   * // [{ kind: "vss", name: "vss_cosine_index_articles", ... }]
+   * // [{ kind: "vss", column: "embedding", ... }]
    * ```
    * @defaultValue `[]`
    * @category Properties
@@ -1116,15 +1116,15 @@ export default class SimpleTable extends Simple {
   /**
    * Creates a vector similarity search (VSS) index on a specified column using DuckDB's [VSS extension](https://duckdb.org/docs/stable/extensions/vss).
    *
-   * If a VSS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-   * The index definition is recorded in {@link indexes}.
+   * Each vector column can have its own index. Repeated calls for the same column reuse its index and settings.
+   * The index definitions are recorded in {@link indexes}.
    *
    * @example
    * ```ts
-   * // Load data that already contains an embedding column
    * await table
-   *   .loadData("data.csv")
-   *   .createVssIndex("embedding_column").log();
+   *   .createVssIndex("audioVector")
+   *   .createVssIndex("textVector")
+   *   .log();
    * ```
    *
    * @example
@@ -1154,9 +1154,9 @@ export default class SimpleTable extends Simple {
    *   M: 32,
    * }).log();
    * ```
-   * @param column - The name of the column containing vector embeddings (must be FLOAT array type).
+   * @param column - A column of fixed-size `FLOAT` arrays containing vector embeddings.
    * @param options - An optional object with configuration options:
-   * @param options.overwrite - If `true`, drops and recreates the index even if it already exists. Defaults to `false`.
+   * @param options.overwrite - If `true`, rebuilds only this column's index with the supplied settings. Defaults to `false`.
    * @param options.verbose - If `true`, logs VSS index creation status. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
    * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.

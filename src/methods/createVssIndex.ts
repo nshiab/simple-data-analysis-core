@@ -3,7 +3,6 @@ import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import ensureExtension from "../helpers/ensureExtension.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
-import camelCase from "../helpers/camelCase.ts";
 import queueOp from "../helpers/queueOp.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import type { VssIndexDefinition } from "../helpers/indexDefinitions.ts";
@@ -41,12 +40,16 @@ async function executeCreateVssIndex(
     M?: number;
   },
 ): Promise<void> {
-  const indexName = `vss_cosine_index_${camelCase(simpleTable.name)}`;
-  const indexPosition = simpleTable.indexes.findIndex(({ name }) => name === indexName);
+  const foldedColumn = foldIdentifier(column);
+  const indexPosition = simpleTable.indexes.findIndex(
+    (index) => index.kind === "vss" && foldIdentifier(index.column) === foldedColumn,
+  );
+  const existing = simpleTable.indexes[indexPosition];
+  // Index names are schema-wide. Keep them independent of table and column renames.
+  const indexName = existing?.name ?? `vss_cosine_index_${crypto.randomUUID().replaceAll("-", "")}`;
   // Replacing the table (for example via removeColumns) drops native
   // indexes, even if we still have their definitions for the cache.
-  const registered = indexPosition >= 0;
-  if (registered && !options.overwrite) {
+  if (existing && !options.overwrite) {
     const indexes = await queryDB(
       simpleTable,
       `SELECT table_name FROM duckdb_indexes()
@@ -67,7 +70,7 @@ async function executeCreateVssIndex(
     }
   }
 
-  if (registered && options.overwrite) {
+  if (existing && options.overwrite) {
     if (options.verbose) {
       console.log(`\nDropping existing VSS index on ${quoteIdentifier(column)} column...`);
     }
@@ -95,7 +98,7 @@ async function executeCreateVssIndex(
     kind: "vss",
     name: indexName,
     column,
-    options: indexOptions,
+    options: existing?.kind === "vss" && !options.overwrite ? existing.options : indexOptions,
   };
   await ensureExtension(simpleTable, "vss");
   await simpleTable.sdb.customQuery(
@@ -104,7 +107,7 @@ async function executeCreateVssIndex(
     }
       ${buildCreateIndexQuery(simpleTable.name, definition)}`,
   );
-  if (registered) {
+  if (existing) {
     simpleTable.indexes[indexPosition] = definition;
   } else {
     simpleTable.indexes.push(definition);
