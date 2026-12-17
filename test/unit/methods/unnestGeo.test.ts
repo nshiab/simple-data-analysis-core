@@ -2267,16 +2267,47 @@ test("should unnest geometries from a specific column", async () => {
   await sdb.close();
 });
 
-test("unnestGeo() retains user fields named path and geom when expanding another geometry", async () => {
+test("unnestGeo() replaces a custom geometry column with geom and preserves path", async () => {
   const sdb = new SimpleDB();
-  const table = sdb
-    .newTable()
-    .loadArray([{ lat: 1, lon: 2, path: "file", geom: "original" }])
-    .createPoints("lat", "lon", "shape")
-    .unnestGeo("shape");
-  expect(await table.getColumns()).toStrictEqual(["lat", "lon", "path", "geom", "shape"]);
-  expect(await table.selectColumns(["path", "geom"]).getData()).toStrictEqual([
-    { path: "file", geom: "original" },
-  ]);
-  await sdb.close();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ lat: 1, lon: 2, path: "file" }])
+      .createPoints("lat", "lon", "shape")
+      .unnestGeo("shape");
+    expect(await table.getColumns()).toStrictEqual(["lat", "lon", "path", "geom"]);
+    expect(await table.selectColumns("path").getData()).toStrictEqual([{ path: "file" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("unnestGeo() can expand GEOM itself into geom", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ lat: 1, lon: 2 }])
+      .createPoints("lat", "lon", "GEOM")
+      .selectColumns("GEOM")
+      .unnestGeo();
+    expect(await table.getColumns()).toStrictEqual(["geom"]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each(["geom", "GEOM"])("unnestGeo() rejects a separate %s column", async (name) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ lat: 1, lon: 2, [name]: "original" }])
+      .createPoints("lat", "lon", "shape");
+    await expect(table.unnestGeo("shape").run()).rejects.toThrow(
+      'unnestGeo() the column "geom" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
 });

@@ -34,6 +34,6 @@ await table.unnestGeo().log();
 ```
 
 ```ts
-// Each part stays in the 'multiGeom' column.
+// The output column 'geom' replaces 'multiGeom'.
 await table.unnestGeo("multiGeom").log();
 ```

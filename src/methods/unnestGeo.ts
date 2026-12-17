@@ -1,3 +1,5 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -12,10 +14,10 @@ export default function unnestGeo(simpleTable: SimpleTable, column?: string) {
     needsSpatial: true,
     buildSelect: (input, types) => {
       const col = column ?? findGeoColumnFromSchema(types, "unnestGeo()", simpleTable.name);
-      // Select only the dumped geometry so the struct's path and geom fields
-      // never become columns alongside the user's own fields.
+      if (foldIdentifier(col) !== "geom") assertNewColumns(types, ["geom"], "unnestGeo()");
+      // Extract only the geometry so ST_Dump's path never shadows a user column.
       const geometry = quoteIdentifier(col);
-      return `SELECT * REPLACE ((UNNEST(ST_Dump(${geometry}))).geom AS ${geometry}) FROM ${input}`;
+      return `SELECT * EXCLUDE (${geometry}), (UNNEST(ST_Dump(${geometry}))).geom AS geom FROM ${input}`;
     },
   });
 }
