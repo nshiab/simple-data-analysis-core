@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.36**](../../index.md)
+[**Simple Data Analysis Core v2.1.37**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **getTable**(`name`): `Promise`\<`Table`\>
 
-Defined in: [src/class/SimpleDB.ts:632](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleDB.ts#L632)
+Defined in: [src/class/SimpleDB.ts:632](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleDB.ts#L632)
 
 Retrieves an existing table by name, including tables created with `customQuery()`.
 

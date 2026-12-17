@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.36**](../../index.md)
+[**Simple Data Analysis Core v2.1.37**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **neighbors**(`sourceColumn`, `targetColumn`, `startNodes`, `options?`): [`SimpleTable`](../SimpleTable.md)
 
-Defined in: [src/class/SimpleTable.ts:2972](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L2972)
+Defined in: [src/class/SimpleTable.ts:2972](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L2972)
 
 Finds the distinct nodes directly connected to one or more starting nodes.
 The `direction` option lets you find neighbors from source to target,

@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.36**](../../index.md)
+[**Simple Data Analysis Core v2.1.37**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **renameTable**(`name`): `Promise`\<[`SimpleTable`](../SimpleTable.md)\>
 
-Defined in: [src/class/SimpleTable.ts:360](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L360)
+Defined in: [src/class/SimpleTable.ts:360](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleTable.ts#L360)
 
 Renames the current table to an unused name (case-insensitive for A–Z).
 Renaming drops its full-text index. Pass any custom settings again on the next [bm25](bm25.md) call.

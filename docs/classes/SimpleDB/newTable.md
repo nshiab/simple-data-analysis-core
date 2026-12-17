@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.36**](../../index.md)
+[**Simple Data Analysis Core v2.1.37**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **newTable**(`name?`): `Table`
 
-Defined in: [src/class/SimpleDB.ts:584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleDB.ts#L584)
+Defined in: [src/class/SimpleDB.ts:584](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleDB.ts#L584)
 
 Creates a new SimpleTable instance within the database.
 The name must be unique among registered tables, ignoring ASCII letter case.
