@@ -8,7 +8,7 @@
 
 > **getQuantile**(`column`, `quantile`, `options?`): `Promise`\<`number`\>
 
-Defined in: [src/class/SimpleTable.ts:7966](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7966)
+Defined in: src/class/SimpleTable.ts:7951
 
 Returns the value of a specific quantile from the values in a given numeric column.
 

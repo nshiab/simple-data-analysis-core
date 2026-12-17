@@ -3,7 +3,7 @@ import quoteIdentifier from "./quoteIdentifier.ts";
 
 /**
  * Checks proposed output names against the input schema and each other.
- * DuckDB treats ASCII letters as case insensitive even in quoted identifiers.
+ * Column names are case-insensitive for A–Z only, even when quoted.
  * Run this check with the schema at the point the operation executes.
  *
  * @example

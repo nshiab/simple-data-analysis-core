@@ -8,7 +8,7 @@
 
 > **loadFilePaths**(`patterns`): `this`
 
-Defined in: [src/class/SimpleTable.ts:683](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L683)
+Defined in: src/class/SimpleTable.ts:679
 
 Loads the absolute paths of local files that match one or more glob patterns
 into a single `path` column. Use `*` to match within one folder and `**` to

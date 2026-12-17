@@ -8,7 +8,7 @@
 
 > **formatNumber**(`number`, `options?`): `string`
 
-Defined in: [src/helpers/formatNumber.ts:97](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/helpers/formatNumber.ts#L97)
+Defined in: src/helpers/formatNumber.ts:97
 
 Formats a number with thousands separators, decimals, abbreviations, and more.
 

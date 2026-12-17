@@ -8,7 +8,7 @@
 
 > **randomPoint**(`newColumn`, `tries`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:9120](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9120)
+Defined in: src/class/SimpleTable.ts:9092
 
 Generates a random point within the geometries of a specified column.
 
@@ -18,7 +18,7 @@ Generates a random point within the geometries of a specified column.
 
 `string`
 
-An unused column name for the random points.
+The name of the new column where the random points will be stored.
 
 ### tries
 
@@ -45,8 +45,6 @@ If `false`, the method will not throw an error if some points cannot be generate
 ## Returns
 
 `this`
-
-The table, so methods can be chained.
 
 ## Examples
 

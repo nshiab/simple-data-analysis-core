@@ -8,7 +8,7 @@
 
 > **getStdDev**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: [src/class/SimpleTable.ts:7903](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7903)
+Defined in: src/class/SimpleTable.ts:7888
 
 Returns the standard deviation of values from a specific numeric column.
 

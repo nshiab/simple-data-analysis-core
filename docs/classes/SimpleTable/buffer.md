@@ -8,7 +8,7 @@
 
 > **buffer**(`newColumn`, `distance`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:8812](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8812)
+Defined in: src/class/SimpleTable.ts:8788
 
 Computes a buffer (a polygon representing a specified distance around a geometry) for geometries in a specified column.
 The distance is in the Spatial Reference System (SRS) unit of the input geometries.
@@ -19,7 +19,7 @@ The distance is in the Spatial Reference System (SRS) unit of the input geometri
 
 `string`
 
-An unused column name for the buffered geometries.
+The name of the new column where the buffered geometries will be stored.
 
 ### distance
 
@@ -53,12 +53,4 @@ await table.buffer("bufferedGeom", 1).log();
 ```ts
 // Create a buffer of 10 units around geometries in a specific column named 'pointsGeom'
 await table.buffer("pointsBuffer", 10, { column: "pointsGeom" }).log();
-```
-
-```ts
-// Replace the original geometry explicitly after computing the buffer.
-await table.buffer("buffered", 10, { column: "geom" })
-  .removeColumns("geom")
-  .renameColumns({ buffered: "geom" })
-  .log();
 ```

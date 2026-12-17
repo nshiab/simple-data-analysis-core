@@ -8,7 +8,7 @@
 
 > **sort**(`order?`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1851](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L1851)
+Defined in: src/class/SimpleTable.ts:1847
 
 Sorts the rows of the table based on specified column(s) and order(s).
 If no columns are specified, all columns are sorted from left to right in ascending order.

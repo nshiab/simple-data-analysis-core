@@ -8,7 +8,7 @@
 
 > **getProjection**(`column`): `Promise`\<`string`\>
 
-Defined in: [src/class/SimpleTable.ts:9746](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9746)
+Defined in: src/class/SimpleTable.ts:9715
 
 Retrieves the projection of a specified geospatial column.
 

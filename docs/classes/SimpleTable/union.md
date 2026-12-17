@@ -8,7 +8,7 @@
 
 > **union**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [src/class/SimpleTable.ts:9014](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9014)
+Defined in: src/class/SimpleTable.ts:8989
 
 Computes the union of two geometries, creating a new geometry that represents the merged area of both.
 
@@ -30,7 +30,7 @@ The name of the second column storing geometries. Both columns must have the sam
 
 `string`
 
-An unused column name for the computed union geometries.
+The name of the new column where the computed union geometries will be stored.
 
 ## Returns
 

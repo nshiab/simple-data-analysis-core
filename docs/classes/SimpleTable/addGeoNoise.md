@@ -8,7 +8,7 @@
 
 > **addGeoNoise**(`maxDistance`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:8578](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8578)
+Defined in: src/class/SimpleTable.ts:8563
 
 Moves EPSG:4326 point geometries to random locations within a maximum great-circle distance of their original positions.
 

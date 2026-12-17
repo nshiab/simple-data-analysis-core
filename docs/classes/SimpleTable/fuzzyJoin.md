@@ -8,7 +8,7 @@
 
 > **fuzzyJoin**(`rightTable`, `leftColumn`, `rightColumn`, `threshold`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5142](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5142)
+Defined in: src/class/SimpleTable.ts:5138
 
 Performs a fuzzy left join between this table (considered the left table) and another table
 (the right table) based on string similarity between two text columns. The
@@ -16,7 +16,6 @@ Performs a fuzzy left join between this table (considered the left table) and an
 installed and loaded automatically. It scores non-ASCII text by character.
 
 Results are ordered by the left column, then by descending similarity when a score column is requested. By default, the right column supplies the second sort key.
-Both keys are retained. The two tables and the optional similarity column must have distinct column names, ignoring ASCII case.
 
 ## Parameters
 

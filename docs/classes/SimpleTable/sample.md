@@ -8,7 +8,7 @@
 
 > **sample**(`count`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1967](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L1967)
+Defined in: src/class/SimpleTable.ts:1962
 
 Selects random rows from the table, removing all others. You can optionally specify a seed to ensure repeatable sampling.
 

@@ -8,10 +8,9 @@
 
 > **addBoundingBox**(`options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:9232](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9232)
+Defined in: src/class/SimpleTable.ts:9202
 
 Adds the bounding box coordinates of geometries in a specified column as four new columns: `minLon`, `minLat`, `maxLon`, and `maxLat`.
-All four names must be available. Rename or remove any existing columns with these names first.
 
 ## Parameters
 

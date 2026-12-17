@@ -8,7 +8,7 @@
 
 > **truncate**(`column`, `length`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5373](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5373)
+Defined in: src/class/SimpleTable.ts:5369
 
 Truncates string values in a specified column to a maximum number of characters.
 

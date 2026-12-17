@@ -8,7 +8,7 @@
 
 > **loadHtmlTable**(`url`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:733](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L733)
+Defined in: src/class/SimpleTable.ts:729
 
 Loads a simple HTML table from a web page. A first row made entirely of
 `<th>` cells supplies the column names. Data rows are loaded as strings.

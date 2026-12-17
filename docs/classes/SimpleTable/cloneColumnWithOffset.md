@@ -8,7 +8,7 @@
 
 > **cloneColumnWithOffset**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:1740](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L1740)
+Defined in: src/class/SimpleTable.ts:1736
 
 Clones a column in the table and offsets its values by a specified number of rows.
 The new column contains `NULL` where the offset points outside the table or group.

@@ -8,7 +8,7 @@
 
 > **intersection**(`column1`, `column2`, `newColumn`): `this`
 
-Defined in: [src/class/SimpleTable.ts:8915](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8915)
+Defined in: src/class/SimpleTable.ts:8890
 
 Computes the intersection of two sets of geometries, creating new geometries where they overlap.
 
@@ -30,7 +30,7 @@ The name of the second column storing geometries. Both columns must have the sam
 
 `string`
 
-An unused column name for the computed intersection geometries.
+The name of the new column where the computed intersection geometries will be stored.
 
 ## Returns
 

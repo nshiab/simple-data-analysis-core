@@ -8,7 +8,7 @@
 
 > **outliersIQR**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:7122](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7122)
+Defined in: src/class/SimpleTable.ts:7107
 
 Identifies outliers in a specified column using the Interquartile Range (IQR) method.
 
@@ -24,7 +24,7 @@ The name of the column in which outliers will be identified.
 
 `string`
 
-An unused name for the boolean result (`TRUE` for an outlier).
+The name of the new column where the boolean results (`TRUE` for outlier, `FALSE` otherwise) will be stored.
 
 ### options?
 

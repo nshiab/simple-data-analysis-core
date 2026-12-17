@@ -185,11 +185,8 @@ import type { PendingOp } from "../helpers/pendingOps.ts";
  *
  * Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
  * SimpleTable instances are typically created via a SimpleDB instance.
- *
- * Methods that add columns require unused names. DuckDB treats ASCII letters
- * as case insensitive, so `id` and `ID` conflict. Use `removeColumns()` first
- * to discard an old result. If the old column is an input, compute the result
- * under a new name before removing the input and renaming the result.
+ * New columns need unused names. Names are case-insensitive for A–Z only,
+ * so `id` and `ID` conflict, while `É` and `é` are distinct.
  *
  * @example
  * ```ts
@@ -1454,7 +1451,7 @@ export default class SimpleTable extends Simple {
    * @param options.overwriteIndex - If `true`, drops and recreates the FTS index even if it already exists. Defaults to `false`.
    * @param options.conjunctive - If `true`, all terms in the query string must be present in order for a document to be retrieved. Defaults to `false`.
    * @param options.minScore - A threshold to filter out results with a BM25 score below this value.
-   * @param options.scoreColumn - An unused column name for the BM25 score. Omit to leave the score out.
+   * @param options.scoreColumn - If provided, the BM25 score will be included in the output table under this column name.
    * @returns A table instance containing the search results, ordered by relevance (best matches first), so methods can be chained.
    * @category Text Search
    */
@@ -1859,8 +1856,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Selects specific columns in the table, removing all others. Select each
-   * column only once. DuckDB treats ASCII case variants as the same name.
+   * Selects specific columns in the table, removing all others.
    *
    * @example
    * ```ts
@@ -2396,8 +2392,8 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Renames one or more columns in the table. Each resulting name must be
-   * unique, ignoring ASCII case. You can swap two names in the same call.
+   * Renames one or more columns in the table. Throws if a source column does
+   * not exist, so a typo fails loudly instead of being silently ignored.
    *
    * @example
    * ```ts
@@ -2413,12 +2409,12 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Ignore a missing source when renaming across many tables
+   * // Ignore missing source columns when renaming across many tables
    * await table.renameColumns({ "product_id": "productId" }, { strict: false }).log();
    * ```
    * @param names - An object mapping old column names to their new column names (e.g., `{ "oldName": "newName", "anotherOld": "anotherNew" }`).
    * @param options - Configuration options.
-   * @param options.strict - Throw when a source column is missing. Defaults to `true`. Set to `false` to ignore missing sources. Output names must still be unique.
+   * @param options.strict - Set to `false` to ignore missing source columns. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Column Operations
    */
@@ -2429,7 +2425,6 @@ export default class SimpleTable extends Simple {
 
   /**
    * Cleans column names by removing non-alphanumeric characters and formatting them to camel case.
-   * If two names would coincide, rename one with `renameColumns()` before cleaning.
    *
    * @example
    * ```ts
@@ -2457,6 +2452,12 @@ export default class SimpleTable extends Simple {
    *
    * We can restructure it by putting all year columns into a new column named `Year` and their corresponding employee counts into a new column named `Employees`.
    *
+   * @example
+   * ```ts
+   * // Restructure the table by stacking year columns into 'year' and 'employees'
+   * await table.longer(["2021", "2022", "2023"], "year", "employees").log();
+   * ```
+   *
    * The table will then look like this:
    *
    * | Department | Year | Employees |
@@ -2467,15 +2468,6 @@ export default class SimpleTable extends Simple {
    * | Sales      | 2021 | 52        |
    * | Sales      | 2022 | 75        |
    * | Sales      | 2023 | 98        |
-   *
-   * Choose two distinct new names, including when stacking columns that
-   * will disappear from the result.
-   *
-   * @example
-   * ```ts
-   * // Restructure the table by stacking year columns into 'year' and 'employees'
-   * await table.longer(["2021", "2022", "2023"], "year", "employees").log();
-   * ```
    *
    * @param columns - An array of strings representing the names of the columns to be stacked (unpivoted).
    * @param namesTo - The name of the new column that will contain the original column names (e.g., "Year").
@@ -2512,8 +2504,7 @@ export default class SimpleTable extends Simple {
    * Each combination of the pivot value and the remaining grouping columns
    * must identify at most one row. If several rows map to the same output
    * cell, pass `options.stat` to combine them or remove the duplicate rows.
-   * A `NULL` pivot value does not create a column. Headers must be distinct
-   * from one another and the remaining grouping columns, ignoring ASCII case.
+   * A `NULL` pivot value does not create a column.
    *
    * @example
    * ```ts
@@ -2819,7 +2810,7 @@ export default class SimpleTable extends Simple {
    *   .addColumn("embedding", "FLOAT[3]", "[0.25, 0.5, 0.75]")
    *   .log();
    * ```
-   * @param newColumn - An unused name for the new column.
+   * @param newColumn - The name of the new column to be added.
    * @param type - The data type for the new column. Can be a JavaScript type (e.g., `"number"`, `"string"`) or a SQL type (e.g., `"integer"`, `"varchar"`, `"JSON"`, `"FLOAT[3]"`, `"GEOMETRY('EPSG:4326')"`).
    * @param definition - The SQL expression to evaluate for each row, supplied as a JavaScript string.
    * @returns The table, so methods can be chained.
@@ -4985,7 +4976,7 @@ export default class SimpleTable extends Simple {
    * // Add a new column named 'rowNumber' with the row number for each 'category'
    * await table.addRowNumber("rowNumber", { by: "category" }).log();
    * ```
-   * @param newColumn - An unused name for the row number column.
+   * @param newColumn - The name of the new column that will store the row number.
    * @param options - An optional object with configuration options:
    * @param options.by - A column name or an array of column names to partition by. The row number restarts at 0 within each group.
    * @returns The table, so methods can be chained.
@@ -4999,7 +4990,6 @@ export default class SimpleTable extends Simple {
   /**
    * Performs a cross join operation with another table. A cross join returns the Cartesian product of the rows from both tables, meaning all possible pairs of rows will be in the resulting table.
    * This means that if the left table has `n` rows and the right table has `m` rows, the result will have `n * m` rows.
-   * Rename or remove shared column names before joining. DuckDB ignores ASCII case in column names.
    *
    * @example
    * ```ts
@@ -5036,7 +5026,6 @@ export default class SimpleTable extends Simple {
   /**
    * Merges the data of this table (considered the left table) with another table (the right table) based on a common column or multiple columns.
    * Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
-   * Each join key appears once, with the left table's spelling. Other column names must be distinct across the two tables, even when they differ only in ASCII case.
    *
    * @example
    * ```ts
@@ -5090,7 +5079,6 @@ export default class SimpleTable extends Simple {
    * installed and loaded automatically. It scores non-ASCII text by character.
    *
    * Results are ordered by the left column, then by descending similarity when a score column is requested. By default, the right column supplies the second sort key.
-   * Both keys are retained. The two tables and the optional similarity column must have distinct column names, ignoring ASCII case.
    *
    * @example
    * ```ts
@@ -5197,7 +5185,7 @@ export default class SimpleTable extends Simple {
    * await table.fuzzyClean("category", "cleanCategory", 80, { strategy: "longestString" }).log();
    * ```
    * @param column - The name of the column containing the strings to normalize.
-   * @param newColumn - An unused name for the normalized values.
+   * @param newColumn - The name of the column to write the normalized values to.
    * @param threshold - The minimum similarity score (0–100) for two strings to be considered duplicates. For `method: "ratio"`, a length-based pre-filter is automatically applied based on the threshold to improve performance without losing accuracy.
    * @param options - An optional object with configuration options:
    * @param options.method - The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
@@ -5434,18 +5422,14 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Keep just the part before the first dot in 'filename'.
+   * // Extract the part of 'filename' before the first dot
    * // e.g., "document.pdf" -> "document"
-   * await table
-   *   .splitExtract("filename", ".", 0, "stem")
-   *   .removeColumns("filename")
-   *   .renameColumns({ stem: "filename" })
-   *   .log();
+   * await table.splitExtract("filename", ".", 0, "stem").log();
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
    * @param index - The zero-based index of the substring to extract after splitting. For example, `0` for the first part, `1` for the second, etc.
-   * @param newColumn - An unused name for the extracted substrings.
+   * @param newColumn - The name of the column where the extracted substrings will be stored.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -5482,9 +5466,9 @@ export default class SimpleTable extends Simple {
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
-   * @param newColumns - Distinct, unused column names for the extracted parts.
+   * @param newColumns - An array of column names for the extracted parts.
    * @param options - Optional configuration.
-   * @param options.strict - If `false`, skips the part count checks. Column names are always checked. Defaults to `true`.
+   * @param options.strict - If `false`, skips the part count checks. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -5728,7 +5712,7 @@ export default class SimpleTable extends Simple {
    *   .log();
    * ```
    * @param column - The numeric vector column to normalize.
-   * @param newColumn - An unused name for the normalized DOUBLE vector.
+   * @param newColumn - The new column for the normalized DOUBLE vector.
    * @param options - Normalization settings.
    * @param options.normalization - `"dimensionMinMax"` scales each dimension
    * across rows; `"rowL2"` scales each row to unit length. Defaults to
@@ -5825,8 +5809,6 @@ export default class SimpleTable extends Simple {
    * For lists and arrays, each element replaces the original value in its own row.
    * For JSON objects, each top-level property produces a row with a string key and a
    * JSON value. The key and value columns replace the original object column.
-   * Key, value and index names must be distinct from each other and all input
-   * columns, including the column being expanded.
    * Other columns are copied onto each output row. An empty or null list, array,
    * or object produces zero rows by default.
    *
@@ -6609,11 +6591,8 @@ export default class SimpleTable extends Simple {
    *
    * Use `columns: "all"` to summarize every column except the columns in `by`.
    *
-   * Statistic names must be unique and distinct from the grouping columns
-   * and the `column` label added when summarizing multiple columns. Use an
-   * object in `stats` to choose different names.
    * With `keepRows: true`, every original row is retained and the statistics
-   * are added as new columns, so their names must be absent from the input.
+   * are added as new columns.
    *
    * @example
    * ```ts
@@ -6988,8 +6967,7 @@ export default class SimpleTable extends Simple {
 
   /**
    * Calculates correlations between columns. If no `x` and `y` columns are specified, the method computes the correlations for all numeric column combinations.
-   * The correlation of `x` with `y` equals the correlation of `y` with `x`.
-   * Grouping columns must be distinct from one another and from `x`, `y` and `corr`.
+   * Note that correlation is symmetrical: the correlation of `x` with `y` is the same as `y` with `x`.
    *
    * @example
    * ```ts
@@ -7044,9 +7022,7 @@ export default class SimpleTable extends Simple {
   /**
    * Performs linear regression analysis. The results include the slope, the y-intercept, and the R-squared value.
    * If no `x` and `y` columns are specified, the method computes linear regression analysis for all numeric column permutations.
-   * Reversing `x` and `y` changes which variable the regression predicts.
-   * Grouping columns must be distinct from one another and from `x`, `y`,
-   * `slope`, `yIntercept` and `r2`.
+   * Note that linear regression analysis is asymmetrical: the linear regression of `x` over `y` is not the same as `y` over `x`.
    *
    * @example
    * ```ts
@@ -7113,7 +7089,7 @@ export default class SimpleTable extends Simple {
    * await table.outliersIQR("salary", "salaryOutlier", { by: "gender" }).log();
    * ```
    * @param column - The name of the column in which outliers will be identified.
-   * @param newColumn - An unused name for the boolean result (`TRUE` for an outlier).
+   * @param newColumn - The name of the new column where the boolean results (`TRUE` for outlier, `FALSE` otherwise) will be stored.
    * @param options - An optional object with configuration options:
    * @param options.by - The column name or an array of column names to partition by. Outliers are detected independently within each group.
    * @returns The table, so methods can be chained.
@@ -7518,7 +7494,7 @@ export default class SimpleTable extends Simple {
    * ```
    *
    * @param column The column containing the text to normalize
-   * @param newColumn An unused column name for the normalized results.
+   * @param newColumn The column to store the normalized results
    * @param options Configuration options
    * @param options.stripPunctuation Strip punctuation and underscores (default: true)
    *
@@ -8380,7 +8356,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param latColumn - The name of the column storing the latitude (y-coordinate) values.
    * @param lonColumn - The name of the column storing the longitude (x-coordinate) values.
-   * @param newColumn - An unused column name for the point geometries.
+   * @param newColumn - The name of the new column where the point geometries will be stored.
    * @param options - An optional object with configuration options:
    * @param options.projection - The projection of the coordinates. Defaults to EPSG:4326 (WGS84), passed as `"EPSG:4326"`.
    * @returns The table, so methods can be chained.
@@ -8793,16 +8769,7 @@ export default class SimpleTable extends Simple {
    * // Create a buffer of 10 units around geometries in a specific column named 'pointsGeom'
    * await table.buffer("pointsBuffer", 10, { column: "pointsGeom" }).log();
    * ```
-   *
-   * @example
-   * ```ts
-   * // Replace the original geometry explicitly after computing the buffer.
-   * await table.buffer("buffered", 10, { column: "geom" })
-   *   .removeColumns("geom")
-   *   .renameColumns({ buffered: "geom" })
-   *   .log();
-   * ```
-   * @param newColumn - An unused column name for the buffered geometries.
+   * @param newColumn - The name of the new column where the buffered geometries will be stored.
    * @param distance - The distance for the buffer. This value is in the units of the geometry's SRS.
    * @param options - An optional object with configuration options:
    * @param options.column - The name of the column storing the geometries. If omitted, the method will automatically attempt to find a geometry column.
@@ -8817,7 +8784,6 @@ export default class SimpleTable extends Simple {
   /**
    * Merges the data of this table (considered the left table) with another table (the right table) based on a spatial relationship.
    * Note that the order of rows in the returned data is not guaranteed to be the same as in the original tables.
-   * When both selected geometries have the same name and both are kept, the right geometry gets the capitalized right table name as a suffix. All retained names, including this generated name, must be distinct, ignoring ASCII case.
    *
    * @example
    * ```ts
@@ -8908,7 +8874,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param column1 - The name of the first column storing geometries.
    * @param column2 - The name of the second column storing geometries. Both columns must have the same projection.
-   * @param newColumn - An unused column name for the computed intersection geometries.
+   * @param newColumn - The name of the new column where the computed intersection geometries will be stored.
    * @returns The table, so methods can be chained.
    * @category Geospatial
    */
@@ -8927,7 +8893,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param column1 - The name of the column storing the geometries from which the second geometries will be subtracted.
    * @param column2 - The name of the column storing the geometries to subtract. Both columns must have the same projection.
-   * @param newColumn - An unused column name for the geometric differences.
+   * @param newColumn - The name of the new column where the geometric differences will be stored.
    * @returns The table, so methods can be chained.
    * @category Geospatial
    */
@@ -9007,7 +8973,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param column1 - The name of the first column storing geometries.
    * @param column2 - The name of the second column storing geometries. Both columns must have the same projection.
-   * @param newColumn - An unused column name for the computed union geometries.
+   * @param newColumn - The name of the new column where the computed union geometries will be stored.
    * @returns The table, so methods can be chained.
    * @category Geospatial
    */
@@ -9019,7 +8985,6 @@ export default class SimpleTable extends Simple {
   /**
    * Extracts the latitude (y) and longitude (x) coordinates from point geometries.
    * The input geometry is assumed to be in EPSG:4326 (WGS84).
-   * Choose two distinct names that do not already exist in the table.
    *
    * @example
    * ```ts
@@ -9078,7 +9043,7 @@ export default class SimpleTable extends Simple {
    * // Compute the centroid of geometries in a specific column named 'areaGeom'
    * await table.centroid("areaCentroid", { column: "areaGeom" }).log();
    * ```
-   * @param newColumn - An unused column name for the computed centroid geometries.
+   * @param newColumn - The name of the new column where the computed centroid geometries will be stored.
    * @param options - An optional object with configuration options:
    * @param options.column - The name of the column storing the geometries. If omitted, the method will automatically attempt to find a geometry column.
    * @returns The table, so methods can be chained.
@@ -9109,13 +9074,11 @@ export default class SimpleTable extends Simple {
    * // Generate a random point for each geometry, but don't throw if some points cannot be generated
    * await table.randomPoint("pointInArea", 1, { strict: false }).log();
    * ```
-   * @param newColumn - An unused column name for the random points.
+   * @param newColumn - The name of the new column where the random points will be stored.
    * @param tries - The number of points to generate within the bounding box of each geometry to find one that is within the geometry itself.
    * @param options - An optional object with configuration options:
    * @param options.column - The name of the column storing the geometries within which the random points will be generated. If omitted, the method will automatically attempt to find a geometry column.
    * @param options.strict - If `false`, the method will not throw an error if some points cannot be generated. Corresponding rows will have `NULL` in the new column. Defaults to `true`.
-   * @returns The table, so methods can be chained.
-   * @category Geospatial
    */
   randomPoint(
     newColumn: string,
@@ -9184,7 +9147,6 @@ export default class SimpleTable extends Simple {
 
   /**
    * Unnests geometries recursively, transforming multi-part geometries (e.g., MultiPolygon) into individual single-part geometries (e.g., Polygon).
-   * The parts keep the original geometry column name. Each part retains the other values from its row.
    *
    * @example
    * ```ts
@@ -9208,7 +9170,6 @@ export default class SimpleTable extends Simple {
 
   /**
    * Adds the bounding box coordinates of geometries in a specified column as four new columns: `minLon`, `minLat`, `maxLon`, and `maxLat`.
-   * All four names must be available. Rename or remove any existing columns with these names first.
    *
    * @example
    * ```ts
@@ -9241,7 +9202,6 @@ export default class SimpleTable extends Simple {
 
   /**
    * Aggregates geometries in a specified column based on a chosen aggregation method.
-   * Each grouping column must be distinct from the other grouping columns and from the geometry column.
    *
    * @example
    * ```ts
