@@ -275,7 +275,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    */
   memoryLimit: string | undefined;
   /**
-   * The path to the directory used for temporary files when data exceeds the memory limit (e.g., `'/tmp/duckdb_swap'`). Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. Temporary directories are automatically removed when calling `close()`.
+   * A dedicated directory for temporary files when data exceeds the memory limit. Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. `close()` deletes the entire directory, including any files that were already there.
    *
    * @defaultValue `undefined`
    * @category Properties
@@ -392,7 +392,7 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
    * @param options.duckDbCache - A flag indicating whether to use DuckDB's external file cache.
    * @param options.progressBar - A flag indicating whether to display a progress bar for long-running operations.
    * @param options.memoryLimit - The maximum amount of memory DuckDB is allowed to use (e.g., `'4GB'`). Defaults to 80% of system RAM.
-   * @param options.tempDir - The path to the directory used for temporary files when data exceeds the memory limit (e.g., `'/tmp/duckdb_swap'`). Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. Automatically removed when calling `close()`.
+   * @param options.tempDir - Use a dedicated directory for temporary files when data exceeds the memory limit. Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. `close()` deletes the entire directory, including any files that were already there.
    * @category Constructor
    */
   constructor(
@@ -1011,8 +1011,8 @@ export default class SimpleDB<Table extends SimpleTable = SimpleTable> extends S
 
   /**
    * Executes pending transformations, saves SDA metadata for writable persistent
-   * databases, and closes the connection and instance. Also cleans up temporary
-   * files and, by default, prunes unused table cache entries after a run that
+   * databases, and closes the connection and instance. Deletes the entire temporary
+   * directory and, by default, prunes unused table cache entries after a run that
    * uses the cache.
    *
    * @example

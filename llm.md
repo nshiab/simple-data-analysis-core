@@ -14085,7 +14085,7 @@ The number of rows to display when logging a table.
 
 `string`
 
-The path to the directory used for temporary files when data exceeds the memory limit (e.g., `'/tmp/duckdb_swap'`). Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. Automatically removed when calling `close()`.
+Use a dedicated directory for temporary files when data exceeds the memory limit. Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. `close()` deletes the entire directory, including any files that were already there.
 
 ###### typesToLog?
 
@@ -14333,8 +14333,8 @@ await sdb.writeDB("./my_exported_database.sqlite");
 Defined in: [src/class/SimpleDB.ts:1036](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleDB.ts#L1036)
 
 Executes pending transformations, saves SDA metadata for writable persistent
-databases, and closes the connection and instance. Also cleans up temporary
-files and, by default, prunes unused table cache entries after a run that
+databases, and closes the connection and instance. Deletes the entire temporary
+directory and, by default, prunes unused table cache entries after a run that
 uses the cache.
 
 ###### Parameters
@@ -14965,7 +14965,7 @@ A counter for incrementing default table names.
 
 Defined in: [src/class/SimpleDB.ts:283](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.37/src/class/SimpleDB.ts#L283)
 
-The path to the directory used for temporary files when data exceeds the memory limit (e.g., `'/tmp/duckdb_swap'`). Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. Temporary directories are automatically removed when calling `close()`.
+A dedicated directory for temporary files when data exceeds the memory limit. Defaults to `.tmp` for in-memory databases or `<file>.tmp` for file-based databases. `close()` deletes the entire directory, including any files that were already there.
 
 ###### Default Value
 
