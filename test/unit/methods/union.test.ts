@@ -249,23 +249,20 @@ test("should compute the union of geometries", async () => {
   await sdb.close();
 });
 
-test("union() should overwrite existing column", async () => {
+test("union() should reject overwriting an existing column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([{ lat: 1, lon: 2, lat2: 1.0001, lon2: 2.0001, uni: "old" }]);
   table.createPoints("lat", "lon", "geom1");
   table.createPoints("lat2", "lon2", "geom2");
 
-  // This should now succeed and overwrite "uni"
-  table.union("geom1", "geom2", "uni");
-
-  const types = await table.getTypes();
-  expect(types.uni).toStrictEqual("GEOMETRY('EPSG:4326')");
+  table.union("geom1", "geom2", "UNI");
+  await expect(table.run()).rejects.toThrow('union() the column "UNI" already exists');
 
   await sdb.close();
 });
 
-test("union() should overwrite one of the source geometry columns", async () => {
+test("union() should reject overwriting one of the source geometry columns", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([{ lat: 1, lon: 2, lat2: 1.0001, lon2: 2.0001 }]);
@@ -273,15 +270,7 @@ test("union() should overwrite one of the source geometry columns", async () => 
   table.createPoints("lat2", "lon2", "geom2");
 
   table.union("geom1", "geom2", "geom1");
-
-  const types = await table.getTypes();
-  expect(types.geom1).toStrictEqual("GEOMETRY('EPSG:4326')");
-
-  const data = await table.getGeoData({ column: "geom1" });
-  expect(data.features.length).toStrictEqual(1);
-  expect((data.features[0] as { geometry: { type: string } }).geometry.type).toStrictEqual(
-    "MultiPoint",
-  );
+  await expect(table.run()).rejects.toThrow('union() the column "geom1" already exists');
 
   await sdb.close();
 });

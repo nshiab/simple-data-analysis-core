@@ -1,4 +1,6 @@
 import type SimpleTable from "../class/SimpleTable.ts";
+import assertNewColumns from "./assertNewColumns.ts";
+import extractTypes from "./extractTypes.ts";
 import foldIdentifier from "./foldIdentifier.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
 
@@ -25,6 +27,7 @@ export type PreparedNumericFeatures = {
   rowCount: number;
   /** Source column names in their original order and spelling. */
   sourceColumns: string[];
+  sourceOid: number | bigint;
   sourceTemporary: boolean;
   /** Drops all scratch state owned by this preparation. Safe to call twice. */
   cleanup: () => Promise<void>;
@@ -45,16 +48,20 @@ export default async function prepareNumericFeatures(
   input: NumericFeatureInput,
   options: {
     method: string;
+    outputColumns?: string[];
+    validateRowCount?: (rowCount: number) => void;
     rejectNulls?: boolean;
     rejectNonFinite?: boolean;
   },
 ): Promise<PreparedNumericFeatures> {
   const rejectNulls = options.rejectNulls ?? true;
   const rejectNonFinite = options.rejectNonFinite ?? true;
-  const types = await table.getTypes();
+  const schema = await table.getSchema();
+  const types = extractTypes(schema);
+  if (options.outputColumns) assertNewColumns(types, options.outputColumns, options.method);
   // Object.keys(types) sorts integer-like identifiers, which would reorder
   // source columns when algorithms publish from this snapshot.
-  const sourceColumns = await table.getColumns();
+  const sourceColumns = schema.map((row) => row.column_name!);
   const resolveColumn = (requested: string): string => {
     const resolved = sourceColumns.find(
       (column) => foldIdentifier(column) === foldIdentifier(requested),
@@ -130,13 +137,16 @@ export default async function prepareNumericFeatures(
         [foldIdentifier(table.name)],
       )
     ).getRowsJS()[0];
-    if (tableDetails === undefined) {
+    const sourceOid = tableDetails?.[0];
+    if (typeof sourceOid !== "number" && typeof sourceOid !== "bigint") {
       throw new Error(`${options.method} requires a materialized source table.`);
     }
     const sourceTemporary = Boolean(tableDetails[1]);
     const rowCount = Number(
       (await connection.runAndReadAll(`SELECT count(*) FROM ${source}`)).getRowsJS()[0][0],
     );
+
+    options.validateRowCount?.(rowCount);
 
     let dimensions: number;
     let vectorExpression: string;
@@ -236,6 +246,7 @@ export default async function prepareNumericFeatures(
       dimensions,
       rowCount,
       sourceColumns,
+      sourceOid,
       sourceTemporary,
       cleanup,
     };

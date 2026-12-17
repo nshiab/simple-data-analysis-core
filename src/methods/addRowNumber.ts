@@ -1,3 +1,5 @@
+import orderedTableSource from "../helpers/orderedTableSource.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
@@ -10,25 +12,31 @@ export default function addRowNumber(
   newColumn: string,
   options: { by?: string | string[] } = {},
 ) {
-  // The row number is based on rowid, which only exists on the materialized
-  // table, not on the output of a fused step: it executes as a barrier.
   options = structuredClone(options);
   queueOp(simpleTable, {
     kind: "barrier",
     method: "addRowNumber()",
     parameters: { newColumn, options },
     execute: async () => {
+      const schema = await simpleTable.getTypes();
+      assertNewColumns(schema, [newColumn], "addRowNumber()");
       const by = options.by ? stringToArray(options.by) : [];
-      const partition =
-        by.length > 0 ? `PARTITION BY ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")}` : "";
-
+      const source = quoteIdentifier(simpleTable.name);
+      const output = quoteIdentifier(newColumn);
+      let select = `SELECT *, row_number() OVER () - 1 AS ${output} FROM ${source}`;
+      if (by.length > 0) {
+        const { projection, order, from } = orderedTableSource(simpleTable.name, [
+          ...Object.keys(schema),
+          ...by,
+          newColumn,
+        ]);
+        const partition = by.map(quoteIdentifier).join(", ");
+        select = `SELECT ${projection}, row_number() OVER (PARTITION BY ${partition} ORDER BY ${order}) - 1 AS ${output}
+          FROM ${from} ORDER BY ${order}`;
+      }
       await queryDB(
         simpleTable,
-        `CREATE OR REPLACE TABLE ${quoteIdentifier(
-          simpleTable.name,
-        )} AS SELECT *, (ROW_NUMBER() OVER(${partition} ORDER BY rowid) - 1) AS ${quoteIdentifier(
-          newColumn,
-        )} FROM ${quoteIdentifier(simpleTable.name)} ORDER BY rowid`,
+        `CREATE OR REPLACE TABLE ${source} AS ${select}`,
         mergeOptions(simpleTable, {
           table: simpleTable.name,
           method: "addRowNumber()",

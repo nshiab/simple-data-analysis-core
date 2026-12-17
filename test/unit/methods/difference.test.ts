@@ -174,7 +174,7 @@ test("should remove the small circle from the big circle", async () => {
   });
   await sdb.close();
 });
-test("should remove the small circle from the big circle and overwrite the column", async () => {
+test("should remove the small circle from the big circle and explicitly replace the source", async () => {
   const sdb = new SimpleDB();
 
   const smallCircle = sdb.newTable();
@@ -187,7 +187,10 @@ test("should remove the small circle from the big circle and overwrite the colum
 
   smallCircle.crossJoin(bigCircle);
 
-  smallCircle.difference("geomBig", "geomSmall", "geomBig");
+  smallCircle
+    .difference("geomBig", "geomSmall", "ring")
+    .removeColumns("geomBig")
+    .renameColumns({ ring: "geomBig" });
 
   const types = await smallCircle.getTypes();
   expect(types.geomBig).toStrictEqual("GEOMETRY('EPSG:4326')");
@@ -346,7 +349,7 @@ test("should remove the small circle from the big circle and overwrite the colum
   await sdb.close();
 });
 
-test("difference() should overwrite one of the source geometry columns", async () => {
+test("difference() should reject overwriting one of the source geometry columns", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([{ lat: 1, lon: 2, lat2: 1.0001, lon2: 2.0001 }]);
@@ -354,13 +357,7 @@ test("difference() should overwrite one of the source geometry columns", async (
   table.createPoints("lat2", "lon2", "geom2");
 
   table.difference("geom1", "geom2", "geom1");
-
-  const types = await table.getTypes();
-  expect(types.geom1).toStrictEqual("GEOMETRY('EPSG:4326')");
-
-  const data = await table.getGeoData({ column: "geom1" });
-  expect(data.features.length).toStrictEqual(1);
-  expect((data.features[0] as { geometry: { type: string } }).geometry.type).toStrictEqual("Point");
+  await expect(table.run()).rejects.toThrow('difference() the column "geom1" already exists');
 
   await sdb.close();
 });

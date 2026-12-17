@@ -481,3 +481,18 @@ test("aggregateGeo() should handle null geometries", async () => {
 
   await sdb.close();
 });
+
+test.each([false, true])(
+  "aggregateGeo() rejects a grouping field that duplicates the geometry with outputTable %s",
+  async (outputTable) => {
+    const sdb = new SimpleDB();
+    const table = sdb
+      .newTable()
+      .loadArray([{ lat: 1, lon: 2 }])
+      .createPoints("lat", "lon", "geom");
+    await expect(table.aggregateGeo("union", { by: "GEOM", outputTable }).run()).rejects.toThrow(
+      'aggregateGeo() output columns "GEOM" and "geom" refer to the same column',
+    );
+    await sdb.close();
+  },
+);

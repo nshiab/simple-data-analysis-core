@@ -25,3 +25,15 @@ test("should extract the lat and lon of points", async () => {
 
   await sdb.close();
 });
+
+test("extractLatLon() rejects duplicate coordinate names", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb
+    .newTable()
+    .loadArray([{ lat: 1, lon: 2 }])
+    .createPoints("lat", "lon", "geom");
+  await expect(table.extractLatLon("geom", "value", "VALUE").run()).rejects.toThrow(
+    'extractLatLon() output columns "value" and "VALUE" refer to the same column',
+  );
+  await sdb.close();
+});

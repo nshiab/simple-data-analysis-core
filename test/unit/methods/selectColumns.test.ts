@@ -15,6 +15,112 @@ test("should throw when a column to select does not exist", async () => {
   await sdb.close();
 });
 
+test("a missing column cannot resolve to the previous step's SQL alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 3 }])
+      .addColumn("amount", "integer", "2")
+      .selectColumns("s1")
+      .addColumn("s1", "integer", "3");
+    await expect(table.run()).rejects.toThrow('selectColumns() the column "s1" does not exist');
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a missing top-level column cannot read a JSON property through a query alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable("items")
+      .loadArray([{ id: 2, s1: { missing: 42 } }], { columnTypes: { s1: "JSON" } })
+      .addColumn("temp", "integer", "3")
+      .selectColumns("missing")
+      .addColumn("missing", "integer", "3");
+    await expect(table.run()).rejects.toThrow(
+      'selectColumns() the column "missing" does not exist',
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a missing column cannot read a struct field through the table name", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("CREATE TABLE items AS SELECT {missing: 42} AS items, 2 AS id");
+    const table = sdb.newTable("items").selectColumns(["id", "missing"]);
+    await expect(table.run()).rejects.toThrow(/"missing"/);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("checks names in one query and preserves requested order on a materialized table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("items").loadArray([{ id: 1, "it's": 2, 'a"b': 3 }]);
+    await table.run();
+    const queries: string[] = [];
+    const original = table.runQuery;
+    table.runQuery = (...args) => {
+      queries.push(args[0]);
+      return original(...args);
+    };
+    await table.selectColumns(['A"b', "IT'S", "id"]).run();
+    expect(queries).toHaveLength(1);
+    expect(await table.getColumns()).toStrictEqual(['a"b', "it's", "id"]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each([true, false])(
+  "keeps names with and without a leading byte order mark distinct (cached schema: %s)",
+  async (cached) => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb.customQuery('CREATE TABLE input AS SELECT 42 AS "\uFEFFkey"');
+      const table = sdb.newTable("input");
+      if (cached) table.addColumn("n", "integer", "2");
+      const data = await table
+        .selectColumns("\uFEFFkey")
+        .addColumn("key", "integer", "3")
+        .getData();
+      expect(data).toEqual([{ "\uFEFFkey": 42, key: 3 }]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test("does not confuse a leading byte order mark with the name of a query alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery('CREATE TABLE input AS SELECT 42 AS "\uFEFFs1"');
+    const table = sdb.newTable("input").addColumn("n", "integer", "2").selectColumns("s1");
+    await expect(table.run()).rejects.toThrow('selectColumns() the column "s1" does not exist');
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("selects real columns matching a SQL alias or containing quotes", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable('items"table')
+      .loadArray([{ S1: 3, 'a"b': 4 }])
+      .addColumn("amount", "integer", "2")
+      .selectColumns(["s1", 'a"b']);
+    expect(await table.getData()).toStrictEqual([{ S1: 3, 'a"b': 4 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should return one column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
@@ -208,4 +314,31 @@ test("should return multiple columns", async () => {
   ]);
 
   await sdb.close();
+});
+
+test("rejects duplicate projections even if casing differs", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1 }]);
+    await expect(table.selectColumns(["id", "ID"]).run()).rejects.toThrow(
+      'selectColumns() output columns "id" and "ID" refer to the same column',
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("case-insensitive selection keeps the original name in a queued schema", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb
+      .newTable()
+      .loadArray([{ id: 1 }])
+      .addColumn("amount", "integer", "2")
+      .selectColumns("ID")
+      .addColumn("id", "integer", "3");
+    await expect(table.run()).rejects.toThrow('addColumn() the column "id" already exists');
+  } finally {
+    await sdb.close();
+  }
 });

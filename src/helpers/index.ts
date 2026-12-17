@@ -13,6 +13,7 @@
  * ```
  */
 
+export { default as assertNewColumns } from "./assertNewColumns.ts";
 export { default as createDirectory } from "./createDirectory.ts";
 export { default as ensureExtension } from "./ensureExtension.ts";
 export { default as formatNumber } from "./formatNumber.ts";

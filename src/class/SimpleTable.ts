@@ -43,7 +43,7 @@ import correlations from "../methods/correlations.ts";
 import linearRegressions from "../methods/linearRegressions.ts";
 import joinGeo from "../methods/joinGeo.ts";
 import cache from "../methods/cache.ts";
-import camelCase from "../helpers/camelCase.ts";
+import cleanColumnNames from "../methods/cleanColumnNames.ts";
 import formatNumber from "../helpers/formatNumber.ts";
 import logData from "../helpers/logData.ts";
 import fill from "../methods/fill.ts";
@@ -175,7 +175,6 @@ import loadStatCanData from "../methods/loadStatCanData.ts";
 import loadYahooFinanceData from "../methods/loadYahooFinanceData.ts";
 import setTypes from "../methods/setTypes.ts";
 import flushAllTables from "../helpers/flushAllTables.ts";
-import queueOp from "../helpers/queueOp.ts";
 import type { PendingOp } from "../helpers/pendingOps.ts";
 
 /**
@@ -2408,12 +2407,12 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Skip the existence check when renaming across many tables
+   * // Ignore missing source columns
    * await table.renameColumns({ "product_id": "productId" }, { strict: false }).log();
    * ```
    * @param names - An object mapping old column names to their new column names (e.g., `{ "oldName": "newName", "anotherOld": "anotherNew" }`).
    * @param options - Configuration options.
-   * @param options.strict - Whether to verify the source columns exist before renaming. Defaults to `true`. Set to `false` to skip the check and its schema lookup when you know the columns exist and are renaming across many tables where the extra round-trip adds up.
+   * @param options.strict - Set to `false` to ignore missing source columns. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Column Operations
    */
@@ -2435,16 +2434,7 @@ export default class SimpleTable extends Simple {
    * @category Column Operations
    */
   cleanColumnNames(): this {
-    queueOp(this, {
-      kind: "fusable",
-      method: "cleanColumnNames()",
-      parameters: {},
-      needsSchema: true,
-      buildSelect: (input, schema) =>
-        `SELECT * RENAME (${Object.keys(schema)
-          .map((col) => `${quoteIdentifier(col)} AS ${quoteIdentifier(camelCase(col))}`)
-          .join(", ")}) FROM ${input}`,
-    });
+    cleanColumnNames(this);
     return this;
   }
 
@@ -5189,11 +5179,11 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Normalize 'category' in-place, keeping the longest string in each cluster and a threshold of 80
-   * await table.fuzzyClean("category", "category", 80, { strategy: "longestString" }).log();
+   * // Keep the longest category in each cluster with a threshold of 80.
+   * await table.fuzzyClean("category", "cleanCategory", 80, { strategy: "longestString" }).log();
    * ```
    * @param column - The name of the column containing the strings to normalize.
-   * @param newColumn - The name of the column to write the normalized values to. Use the same name as `column` to normalize in-place.
+   * @param newColumn - The name of the column to write the normalized values to.
    * @param threshold - The minimum similarity score (0–100) for two strings to be considered duplicates. For `method: "ratio"`, a length-based pre-filter is automatically applied based on the threshold to improve performance without losing accuracy.
    * @param options - An optional object with configuration options:
    * @param options.method - The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
@@ -5418,7 +5408,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new or existing column.
+   * Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new column.
    * If the index is out of bounds, an empty string will be returned for that row.
    *
    * @example
@@ -5430,14 +5420,14 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Split 'filename' by dot and extract the first part (index 0), overwriting 'filename'
+   * // Extract the part of 'filename' before the first dot
    * // e.g., "document.pdf" -> "document"
-   * await table.splitExtract("filename", ".", 0, "filename").log();
+   * await table.splitExtract("filename", ".", 0, "stem").log();
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
    * @param index - The zero-based index of the substring to extract after splitting. For example, `0` for the first part, `1` for the second, etc.
-   * @param newColumn - The name of the column where the extracted substrings will be stored. To overwrite the original column, use the same name as `column`.
+   * @param newColumn - The name of the column where the extracted substrings will be stored.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -5469,14 +5459,14 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Skip validation for performance
+   * // Skip part count checks for performance
    * await table.splitSpread("data", "|", ["col1", "col2"], { strict: false }).log();
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
    * @param newColumns - An array of column names for the extracted parts.
    * @param options - Optional configuration.
-   * @param options.strict - If `false`, skips all validation checks (both max and min parts). Defaults to `true`.
+   * @param options.strict - If `false`, skips the part count checks. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -5714,14 +5704,13 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Replace each vector with its unit-length version; zero vectors stay zero.
+   * // Store unit vectors in a new column. Zero vectors stay zero.
    * await table
-   *   .normalizeVector("features", "features", { normalization: "rowL2" })
+   *   .normalizeVector("features", "unit", { normalization: "rowL2" })
    *   .log();
    * ```
    * @param column - The numeric vector column to normalize.
-   * @param newColumn - The output column. Use the source column's name to
-   * replace the source column with the normalized DOUBLE vector.
+   * @param newColumn - The new column for the normalized DOUBLE vector.
    * @param options - Normalization settings.
    * @param options.normalization - `"dimensionMinMax"` scales each dimension
    * across rows; `"rowL2"` scales each row to unit length. Defaults to
@@ -9012,7 +9001,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
+   * Simplifies polygons and multipolygons independently in each row, preserving their geometry types. Shared boundaries between rows may no longer align.
    *
    * @example
    * ```ts
@@ -9165,7 +9154,7 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Unnest geometries in a specific column named 'multiGeom'
+   * // The output column 'geom' replaces 'multiGeom'.
    * await table.unnestGeo("multiGeom").log();
    * ```
    * @param column - The name of the column storing the geometries to be unnested. If omitted, the method will automatically attempt to find a geometry column.

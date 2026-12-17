@@ -1,6 +1,6 @@
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
-import getIdenticalColumns from "../helpers/getIdenticalColumns.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -24,13 +24,7 @@ export default function fuzzyJoin(
   assertSameDatabase(leftTable.sdb, [rightTable], "fuzzyJoin()");
   options = structuredClone(options);
   // This validation doesn't need the database, so it stays at call time.
-  if (leftColumn === rightColumn) {
-    throw new Error(
-      `The leftColumn and rightColumn have the same name ${quoteIdentifier(
-        leftColumn,
-      )}. Rename one of them before doing the fuzzy join.`,
-    );
-  }
+  assertNewColumns({}, [leftColumn, rightColumn], "fuzzyJoin()");
 
   const outputTable =
     typeof options.outputTable === "string"
@@ -75,31 +69,13 @@ async function executeFuzzyJoin(
     prefilterPrefixLength?: number;
   },
 ): Promise<void> {
-  const leftCols = await leftTable.getColumns();
-  const rightCols = await rightTable.getColumns();
-  const identicalColumns = getIdenticalColumns(leftCols, rightCols);
-
-  // Any column shared between both tables — other than rightColumn (whose
-  // potential _1 duplicate we clean up) — would produce ambiguous output.
-  const identicalColumnsForError = identicalColumns.filter((d) => d !== rightColumn);
-  if (identicalColumnsForError.length > 0) {
-    if (identicalColumnsForError.length === 1) {
-      throw new Error(
-        `The tables have columns with identical names. Rename or remove "${
-          identicalColumnsForError[0]
-        }" in one of the two tables before doing the fuzzy join.`,
-      );
-    } else {
-      throw new Error(
-        `The tables have columns with identical names. Rename or remove ${identicalColumnsForError
-          .map((d) => `${quoteIdentifier(d)}`)
-          .join(", ")} in one of the two tables before doing the fuzzy join.`,
-      );
-    }
-  }
+  const leftTypes = await leftTable.getTypes();
+  const rightColumns = await rightTable.getColumns();
+  const similarityColumn = options.similarityColumn;
+  if (similarityColumn !== undefined) rightColumns.push(similarityColumn);
+  assertNewColumns(leftTypes, rightColumns, "fuzzyJoin()");
 
   const method = options.method ?? "ratio";
-  const similarityColumn = options.similarityColumn;
   const queryOptions = mergeOptions(leftTable, {
     table: outputTable.name,
     method: "fuzzyJoin()",
@@ -119,15 +95,6 @@ async function executeFuzzyJoin(
     queryOptions,
   );
 
-  // The right table's copy of a column shared with the left table (only
-  // rightColumn can be shared, checked above) is excluded from the SELECT
-  // directly, instead of dropping its _1 duplicate with a rewrite after the
-  // join.
-  const rightSelect = rightCols
-    .filter((d) => !leftCols.includes(d))
-    .map((d) => `${quoteIdentifier(rightTable.name)}.${quoteIdentifier(d)}`)
-    .join(", ");
-
   await ensureRapidFuzz(leftTable, queryOptions);
   const sql = fuzzyJoinQuery(
     leftTable.name,
@@ -138,7 +105,6 @@ async function executeFuzzyJoin(
     threshold,
     outputTable.name,
     similarityColumn,
-    rightSelect,
     options.prefilterPrefixLength,
     deduplicate,
   );
@@ -190,7 +156,6 @@ function fuzzyJoinQuery(
   threshold: number,
   outputTable: string,
   similarityColumn: string | undefined,
-  rightSelect: string,
   prefilterPrefixLength?: number,
   deduplicate = false,
 ) {
@@ -243,23 +208,18 @@ function fuzzyJoinQuery(
     score = `${matches}.score`;
   }
 
-  if (similarityColumn) {
-    return `CREATE OR REPLACE TABLE ${quoteIdentifier(outputTable)} AS
-${cte}
-SELECT * EXCLUDE ("_sda_score"), "_sda_score" AS ${quoteIdentifier(similarityColumn)}
-FROM (
-  SELECT ${quoteIdentifier(leftTable)}.*, ${rightSelect}, ${score} AS "_sda_score"
-  ${from}
-) _sda
-ORDER BY ${quoteIdentifier(leftColumn)}, "_sda_score" DESC;\n`;
-  }
-
+  const scoreSelect =
+    similarityColumn === undefined ? "" : `, ${score} AS ${quoteIdentifier(similarityColumn)}`;
+  const secondarySort =
+    similarityColumn === undefined
+      ? quoteIdentifier(rightColumn)
+      : `${quoteIdentifier(similarityColumn)} DESC`;
   return `CREATE OR REPLACE TABLE ${quoteIdentifier(outputTable)} AS
 ${cte}
 SELECT *
 FROM (
-  SELECT ${quoteIdentifier(leftTable)}.*, ${rightSelect}
+  SELECT ${quoteIdentifier(leftTable)}.*, ${quoteIdentifier(rightTable)}.*${scoreSelect}
   ${from}
 ) _sda
-ORDER BY ${quoteIdentifier(leftColumn)}, ${quoteIdentifier(rightColumn)};\n`;
+ORDER BY ${quoteIdentifier(leftColumn)}, ${secondarySort};\n`;
 }

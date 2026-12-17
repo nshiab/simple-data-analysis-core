@@ -1,5 +1,4 @@
 import assertNewColumns from "../helpers/assertNewColumns.ts";
-import foldIdentifier from "../helpers/foldIdentifier.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -25,11 +24,7 @@ export default function addId(
     method: "addId()",
     parameters: { newColumn, options },
     execute: async () => {
-      const types = await simpleTable.getTypes();
-      const existingColumn = Object.keys(types).find(
-        (column) => foldIdentifier(column) === foldIdentifier(newColumn),
-      );
-      assertNewColumns(types, [existingColumn ?? newColumn], "addId()");
+      assertNewColumns(await simpleTable.getTypes(), [newColumn], "addId()");
 
       // An empty window preserves scan order without referencing rowid, which
       // may be shadowed by a user column.

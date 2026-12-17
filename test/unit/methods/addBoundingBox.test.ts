@@ -41,3 +41,16 @@ test("should create minLon, maxLon, minLat, maxLat columns for a specific column
 
   await sdb.close();
 });
+
+test("addBoundingBox() rejects an existing generated name even on empty inputs", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb
+    .newTable()
+    .loadArray([{ lat: 1, lon: 2, MAXLAT: 3 }])
+    .filter("FALSE")
+    .createPoints("lat", "lon", "geom");
+  await expect(table.addBoundingBox().run()).rejects.toThrow(
+    'addBoundingBox() the column "maxLat" already exists',
+  );
+  await sdb.close();
+});

@@ -255,3 +255,19 @@ test("should add an outliers column based on the IQR method with an even number 
 
   await sdb.close();
 });
+
+test("keeps both quartile aliases separate from user data", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const row = { id: 7, _sda_q1: 99999, _SDA_Q3: -1 };
+    const table = sdb.newTable().loadArray([row]);
+    expect(await table.outliersIQR("id", "flag").getData()).toStrictEqual([
+      { ...row, flag: false },
+    ]);
+    await expect(table.outliersIQR("id", "FLAG").run()).rejects.toThrow(
+      'outliersIQR() the column "FLAG" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});

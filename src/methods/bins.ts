@@ -1,3 +1,4 @@
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
@@ -21,8 +22,10 @@ export default function bins(
   if (typeof startColumn !== "string" || typeof endColumn !== "string") {
     throw new Error("bins() requires start and end output column names.");
   }
-  if (startColumn.toLowerCase() === endColumn.toLowerCase()) {
-    throw new Error("bins() start and end output column names must be distinct.");
+  if (foldIdentifier(startColumn) === foldIdentifier(endColumn)) {
+    throw new Error(
+      `bins() start and end output column names must be distinct. Choose a different name for ${quoteIdentifier(endColumn)}.`,
+    );
   }
   if (options.startValue !== undefined && !Number.isFinite(options.startValue)) {
     throw new Error("bins() startValue must be a finite number.");
@@ -63,16 +66,7 @@ async function binsQuery(
   } = {},
 ) {
   const types = await SimpleTable.getTypes();
-  const existingColumns = Object.keys(types);
-  assertNewColumns(
-    types,
-    [startColumn, endColumn].map(
-      (column) =>
-        existingColumns.find((existing) => existing.toLowerCase() === column.toLowerCase()) ??
-        column,
-    ),
-    "bins()",
-  );
+  assertNewColumns(types, [startColumn, endColumn], "bins()");
 
   // Validate the data range before computing the bins.
   const minMax = await queryDB(

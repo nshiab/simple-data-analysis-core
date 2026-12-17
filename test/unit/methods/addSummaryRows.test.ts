@@ -299,3 +299,19 @@ test("addSummaryRows() validates selected and label columns", async () => {
 
   await sdb.close();
 });
+
+test("preserves detail order and values when internal aliases already exist", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { label: "first", cost: 1, _SDA_STAT_KIND: 3, _SDA_STAT_ORDER: 2 },
+      { label: "second", cost: 5, _SDA_STAT_KIND: 2, _SDA_STAT_ORDER: 1 },
+    ];
+    const table = sdb.newTable().loadArray(rows);
+    expect(
+      await table.addSummaryRows("cost", "label", { stats: "sum", position: "top" }).getData(),
+    ).toEqual([{ label: "sum", cost: 6, _SDA_STAT_KIND: null, _SDA_STAT_ORDER: null }, ...rows]);
+  } finally {
+    await sdb.close();
+  }
+});

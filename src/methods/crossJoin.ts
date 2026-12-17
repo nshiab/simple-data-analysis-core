@@ -1,5 +1,5 @@
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
-import getIdenticalColumns from "../helpers/getIdenticalColumns.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -38,17 +38,7 @@ async function executeCrossJoin(
   rightTable: SimpleTable,
   outputTable: SimpleTable,
 ): Promise<void> {
-  const identicalColumns = getIdenticalColumns(
-    await simpleTable.getColumns(),
-    await rightTable.getColumns(),
-  );
-  if (identicalColumns.length > 0) {
-    throw new Error(
-      `The tables have columns with identical names. Rename or remove ${identicalColumns
-        .map((d) => `${quoteIdentifier(d)}`)
-        .join(", ")} in one of the two tables before doing the cross join.`,
-    );
-  }
+  assertNewColumns(await simpleTable.getTypes(), await rightTable.getColumns(), "crossJoin()");
 
   await queryDB(
     simpleTable,

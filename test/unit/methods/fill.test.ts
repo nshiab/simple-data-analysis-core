@@ -319,3 +319,49 @@ test("should preserve row order after grouped fill() with interpolateBy", async 
   ]);
   await sdb.close();
 });
+
+test("fill uses scan order even when filling a user rowid", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([
+      { rowid: 9, value: "first" },
+      { rowid: null, value: null },
+      { rowid: 1, value: "last" },
+    ]);
+    expect(await table.fill(["rowid", "value"]).getData()).toStrictEqual([
+      { rowid: 9, value: "first" },
+      { rowid: 9, value: "first" },
+      { rowid: 1, value: "last" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("grouped fill preserves input order and only uses a user ROWID as an explicit interpolation axis", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { ROWID: 4, group: "a", x: 40, y: 40, z: 40 },
+      { ROWID: 1, group: "b", x: 1, y: 1, z: 1 },
+      { ROWID: 3, group: "a", x: null, y: null, z: null },
+      { ROWID: 2, group: "b", x: 2, y: 2, z: 2 },
+      { ROWID: 0, group: "a", x: 0, y: 0, z: 0 },
+    ];
+    const table = sdb
+      .newTable()
+      .loadArray(rows)
+      .fill("x", { by: "group" })
+      .fill("y", { by: "group", interpolate: true })
+      .fill("z", { by: "group", interpolateBy: "ROWID" });
+    expect(await table.getData()).toStrictEqual([
+      rows[0],
+      rows[1],
+      { ...rows[2], x: 40, y: 20, z: 30 },
+      rows[3],
+      rows[4],
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});

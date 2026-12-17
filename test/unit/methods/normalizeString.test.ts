@@ -229,3 +229,15 @@ test("normalizeString - complex accented strings", async () => {
 
   expect(results[0].normalized).toStrictEqual(results[0].expected);
 });
+
+test("normalizeString rejects the source as an output", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ text: "value" }]);
+    await expect(table.normalizeString("text", "TEXT").run()).rejects.toThrow(
+      'normalizeString() the column "TEXT" already exists',
+    );
+  } finally {
+    await sdb.close();
+  }
+});

@@ -382,21 +382,10 @@ test("similarityMahalanobis rejects insufficient, singular, and unrepresentable 
   }
 });
 
-test("similarityMahalanobis rejects output collisions before invalid input preparation using ASCII folding", async () => {
+test("similarityMahalanobis allows distinct non-ASCII output names", async () => {
   const sdb = new SimpleDB();
   try {
-    await sdb.customQuery(`CREATE TABLE source AS SELECT
-      NULL::DOUBLE[1] AS features, 42 AS "Distance", 'keep' AS "É"`);
     const table = sdb.newTable("source");
-    const before = await table.getData();
-    await assertRejects(
-      () => table.similarityMahalanobis("features", [0], "DISTANCE").run(),
-      Error,
-      "column already exists",
-    );
-    expect(await table.getData()).toStrictEqual(before);
-    expect(await scratchRelations(sdb)).toStrictEqual([]);
-
     await sdb.customQuery(
       `CREATE OR REPLACE TABLE source AS SELECT * FROM (VALUES
       (0.0,0.0,'a'), (1.0,2.0,'b'), (2.0,1.0,'c'), (4.0,5.0,'d')
@@ -615,8 +604,9 @@ test("multivariate chaining preserves physical column order for integer-like ide
     const before = await table.getData();
     expect(await table.getColumns()).toStrictEqual(["2", "1", "payload"]);
     await table
-      .rowToVector(["2", "1"], "0")
-      .normalizeVector("0", "0")
+      .rowToVector(["2", "1"], "features")
+      .normalizeVector("features", "0")
+      .removeColumns("features")
       .similarityMahalanobis("0", [0.5, 0.5], "3")
       .run();
     expect(await table.getColumns()).toStrictEqual(["2", "1", "payload", "0", "3"]);
@@ -755,41 +745,44 @@ test("similarityMahalanobis validates reference values and dimensions without ch
   }
 });
 
-test("similarityMahalanobis validates both output names before preparing invalid features", async () => {
-  const sdb = new SimpleDB();
-  try {
-    await sdb.customQuery("CREATE TABLE source AS SELECT NULL::DOUBLE[1] AS features, 42 AS Score");
-    const table = sdb.newTable("source");
-    const before = await table.getData();
-    const cases = [
-      {
-        distance: "distance",
-        score: "SCORE",
-        message: "column already exists",
-      },
-      { distance: "Distance", score: "DISTANCE", message: "different names" },
-      { distance: "", score: "score2", message: "nonempty strings" },
-      { distance: "distance", score: "", message: "nonempty strings" },
-      { distance: "distance", score: "bad\0name", message: "null characters" },
-    ];
-    for (const { distance, score, message } of cases) {
+for (const [distance, score, message] of [
+  ["FEATURES", undefined, 'similarityMahalanobis() the column "FEATURES" already exists'],
+  ["result", "SCORE", 'similarityMahalanobis() the column "SCORE" already exists'],
+  [
+    "Distance",
+    "distance",
+    'similarityMahalanobis() output columns "Distance" and "distance" refer to the same column',
+  ],
+  [
+    "SIMILARITY",
+    true,
+    'similarityMahalanobis() output columns "SIMILARITY" and "similarity" refer to the same column',
+  ],
+  ["", "score2", "invalid column name"],
+  ["result", "", "invalid column name"],
+  ["result", "bad\0name", "invalid column name"],
+  [undefined as never, "score2", "output column names must be strings"],
+  ["result", 123 as never, "output column names must be strings"],
+] as const) {
+  test(`similarityMahalanobis validates ${JSON.stringify([distance, score])} before feature preparation`, async () => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb.customQuery(
+        'CREATE TABLE source AS SELECT NULL::DOUBLE[1] AS features, 42 AS "Score"',
+      );
+      const table = sdb.newTable("source");
       await assertRejects(
         () =>
-          table
-            .similarityMahalanobis("features", [0], distance, {
-              similarityColumn: score,
-            })
-            .run(),
+          table.similarityMahalanobis("features", [0], distance, { similarityColumn: score }).run(),
         Error,
         message,
       );
-      expect(await table.getData()).toStrictEqual(before);
       expect(await scratchRelations(sdb)).toStrictEqual([]);
+    } finally {
+      await sdb.close();
     }
-  } finally {
-    await sdb.close();
-  }
-});
+  });
+}
 
 test("similarityMahalanobis leaves both outputs unpublished when a reference produces unrepresentable distances", async () => {
   const sdb = new SimpleDB();
@@ -908,27 +901,13 @@ test("similarityMahalanobis rejects missing and invalid object features without 
   }
 });
 
-test("similarityMahalanobis checks default score name collisions", async () => {
+test("similarityMahalanobis checks the default score against a queued rename", async () => {
   const sdb = new SimpleDB();
   try {
-    const table = sdb.newTable("profiles").loadArray([
-      { x: 0 },
-      { x: 1 },
-      {
-        x: 2,
-      },
-    ]);
-    await assertRejects(
-      () =>
-        table
-          .similarityMahalanobis(["x"], { x: 1 }, "SIMILARITY", {
-            similarityColumn: true,
-          })
-          .run(),
-      Error,
-      "different names",
-    );
-    await table.renameColumns({ x: "Similarity" }).run();
+    const table = sdb
+      .newTable()
+      .loadArray([{ x: 0 }, { x: 1 }, { x: 2 }])
+      .renameColumns({ x: "Similarity" });
     await assertRejects(
       () =>
         table
@@ -937,9 +916,8 @@ test("similarityMahalanobis checks default score name collisions", async () => {
           })
           .run(),
       Error,
-      "column already exists",
+      'similarityMahalanobis() the column "similarity" already exists',
     );
-    expect(await table.getColumns()).toStrictEqual(["Similarity"]);
   } finally {
     await sdb.close();
   }

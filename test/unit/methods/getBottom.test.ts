@@ -145,3 +145,17 @@ test("should return the bottom 3 with a condition with original order", async ()
   ]);
   await sdb.close();
 });
+
+test("getBottom preserves user row numbers", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { rowNumberForGetBottom: 9, rowNumberForGetLastRow: 8 },
+      { rowNumberForGetBottom: 1, rowNumberForGetLastRow: 2 },
+    ];
+    const table = sdb.newTable().loadArray(rows);
+    expect(await table.getBottom(1)).toStrictEqual([rows[1]]);
+  } finally {
+    await sdb.close();
+  }
+});

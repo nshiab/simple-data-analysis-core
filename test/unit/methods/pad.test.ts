@@ -305,3 +305,15 @@ test("should safely handle single quote in padding character", async () => {
   expect(data).toStrictEqual([{ id: "''''1" }, { id: "'''23" }]);
   await sdb.close();
 });
+
+test("preserves internal-looking names with different casing", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const row = { code: "5", __SDA_PAD_OVERFLOW_0: 42 };
+    expect(await sdb.newTable().loadArray([row]).pad("code", 2).getData()).toStrictEqual([
+      { ...row, code: "05" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});

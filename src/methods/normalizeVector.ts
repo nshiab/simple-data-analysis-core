@@ -38,21 +38,18 @@ async function execute(
   options: Options,
 ): Promise<void> {
   const normalization = options.normalization ?? "dimensionMinMax";
-  const overwrite = foldIdentifier(column) === foldIdentifier(newColumn);
-  if (!overwrite) {
-    const sourceColumns = Object.keys(await table.getTypes());
-    if (sourceColumns.some((name) => foldIdentifier(name) === foldIdentifier(newColumn))) {
-      throw new Error(
-        `normalizeVector() cannot create ${quoteIdentifier(
-          newColumn,
-        )} because that column already exists. Remove it first or choose a different name.`,
-      );
-    }
-  }
   const prepared = await prepareNumericFeatures(
     table,
     { kind: "vector", column },
-    { method: "normalizeVector()" },
+    {
+      method: "normalizeVector()",
+      outputColumns: [newColumn],
+      validateRowCount(count) {
+        if (count === 0) {
+          throw new Error("normalizeVector() requires at least one row; the dataset is empty.");
+        }
+      },
+    },
   );
   const connection = table.connection!;
   const q = quoteIdentifier;
@@ -65,9 +62,6 @@ async function execute(
   const normalized = `__sda_normalized_${suffix}`;
 
   try {
-    if (prepared.rowCount === 0) {
-      throw new Error("normalizeVector() requires at least one row; the dataset is empty.");
-    }
     const sourceColumn = prepared.sourceColumns.find(
       (name) => foldIdentifier(name) === foldIdentifier(column),
     )!;
@@ -96,11 +90,11 @@ async function execute(
     } else {
       await connection.run(
         `CREATE TEMP TABLE ${q(statsName)} AS
-         SELECT ordinal::BIGINT AS ${dimension}, min(value)::DOUBLE AS ${minimum},
-           max(value)::DOUBLE AS ${maximum}
+         SELECT u.ordinal::BIGINT AS ${dimension}, min(u.value)::DOUBLE AS ${minimum},
+           max(u.value)::DOUBLE AS ${maximum}
          FROM ${q(prepared.relation)} p,
-           UNNEST(p.${q(prepared.vectorColumn)}::DOUBLE[]) WITH ORDINALITY AS values(value, ordinal)
-         GROUP BY ordinal`,
+           UNNEST(p.${q(prepared.vectorColumn)}::DOUBLE[]) WITH ORDINALITY AS u(value, ordinal)
+         GROUP BY u.ordinal`,
       );
       const invalidStats = Number(
         (
@@ -188,9 +182,8 @@ async function execute(
       },
       outputs: [
         {
-          name: overwrite ? sourceColumn : newColumn,
+          name: newColumn,
           expression: `r.${q(normalized)}`,
-          replace: overwrite ? sourceColumn : undefined,
         },
       ],
     });

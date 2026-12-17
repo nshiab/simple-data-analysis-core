@@ -1,3 +1,4 @@
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -13,17 +14,18 @@ export default function repeatRows(
     kind: "fusable",
     method: "repeatRows()",
     parameters: { column, options },
-    needsSchema: options.index !== undefined,
+    needsSchema: true,
     buildSelect: (input, schema) => {
-      if (options.index) {
+      if (options.index !== undefined) {
         assertNewColumns(schema, [options.index], "repeatRows()");
-        return `SELECT *, UNNEST(range(CAST(${quoteIdentifier(
-          column,
-        )} AS BIGINT))) AS ${quoteIdentifier(options.index)} FROM ${input}`;
       }
-      return `SELECT * EXCLUDE (_index) FROM (SELECT *, UNNEST(range(CAST(${quoteIdentifier(
-        column,
-      )} AS BIGINT))) AS _index FROM ${input})`;
+      const index = quoteIdentifier(
+        options.index ?? freshIdentifier(Object.keys(schema), "_index"),
+      );
+      const expanded = `SELECT *, UNNEST(range(CAST(${quoteIdentifier(column)} AS BIGINT))) AS ${index} FROM ${input}`;
+      return options.index === undefined
+        ? `SELECT * EXCLUDE (${index}) FROM (${expanded})`
+        : expanded;
     },
   });
 }

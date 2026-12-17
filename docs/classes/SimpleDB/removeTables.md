@@ -8,7 +8,7 @@
 
 > **removeTables**(`tables`): `Promise`\<[`SimpleDB`](../SimpleDB.md)\<`Table`\>\>
 
-Defined in: src/class/SimpleDB.ts:669
+Defined in: [src/class/SimpleDB.ts:669](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleDB.ts#L669)
 
 Removes one or more tables from the database.
 

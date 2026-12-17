@@ -156,3 +156,47 @@ test("randomPoint should have similar performance with many more tries if it exi
   await table.run();
   await sdb.close();
 });
+
+test("randomPoint() rejects using the input geometry as the output", async () => {
+  const sdb = new SimpleDB();
+  const table = sdb
+    .newTable()
+    .loadArray([{ lat: 1, lon: 2 }])
+    .createPoints("lat", "lon", "geom");
+  await expect(table.randomPoint("geom", 1).run()).rejects.toThrow(
+    'randomPoint() the column "geom" already exists',
+  );
+  await sdb.close();
+});
+
+test.each(["base", "ATTEMPTS", "valid_points", "Generated"])(
+  "randomPoint() handles an input table named %s",
+  async (name) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb
+        .newTable(name)
+        .loadArray([{ id: 1 }])
+        .addColumn("geom", "geometry('EPSG:4326')", "ST_MakeEnvelope(0, 0, 1, 1)")
+        .randomPoint("point", 10);
+      expect(await table.getRowCount({ conditions: "ST_Within(point, geom)" })).toBe(1);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test("randomPoint() keeps one row per input when user row IDs repeat", async () => {
+  const sdb = new SimpleDB();
+  const rows = [
+    { ROWID: 1, rowid_1: 2, lat: 1, lon: 2 },
+    { ROWID: 1, rowid_1: 2, lat: 3, lon: 4 },
+  ];
+  const table = sdb.newTable().loadArray(rows).createPoints("lat", "lon", "geom");
+  table
+    .randomPoint("point", 0, { strict: false })
+    .removeColumns(["geom", "point"])
+    .sort({ lat: "asc" });
+  expect(await table.getData()).toStrictEqual(rows);
+  await sdb.close();
+});

@@ -346,3 +346,81 @@ test("wider preserves an exact BIGNUM median when decimals is set", async () => 
     await sdb.close();
   }
 });
+
+test.each([{}, { stat: "sum" } as const])(
+  "rejects a header matching a grouping column (%j)",
+  async (options) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ id: 1, label: "ID", value: 3 }]);
+      await expect(table.wider("label", "value", options).run()).rejects.toThrow(
+        'wider() output columns "id" and "ID" refer to the same column',
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
+test.each([
+  ["Sales", "sales"],
+  ["", "''"],
+])("rejects headers %j and %j producing the same identifier", async (first, second) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([
+      { label: first, value: 3 },
+      { label: second, value: 4 },
+    ]);
+    await expect(table.wider("label", "value").run()).rejects.toThrow(
+      /wider\(\) output columns .* refer to the same column/,
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("wider keeps DuckDB's header order and quotes literal keys", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("SET default_order = 'DESC'");
+    const table = sdb.newTable().loadArray([
+      { id: 1, label: "z", amount: 1 },
+      { id: 1, label: "O'Brien", amount: 2 },
+      { id: 1, label: "", amount: 3 },
+      { id: 1, label: null, amount: 4 },
+    ]);
+    await table.wider("label", "amount", { stat: "sum" }).run();
+    expect(await table.getColumns()).toEqual(["id", "''", "O'Brien", "z"]);
+    expect(await table.getData()).toEqual([{ id: 1, "''": 3, "O'Brien": 2, z: 1 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("wider preserves a leading byte order mark in a pivot key", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "CREATE TABLE input AS SELECT 1 AS id, chr(65279) || 'key' AS label, 42 AS amount",
+    );
+    const table = sdb.newTable("input").wider("label", "amount");
+    expect(await table.getData()).toEqual([{ id: 1, "\uFEFFkey": 42 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("rejects dynamic labels that would be truncated when read as column names", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "CREATE TABLE labels AS SELECT 1 AS id, 'id' || chr(0) || '2' AS label, 3 AS amount",
+    );
+    await expect(sdb.newTable("labels").wider("label", "amount").run()).rejects.toThrow(
+      "without null characters",
+    );
+  } finally {
+    await sdb.close();
+  }
+});

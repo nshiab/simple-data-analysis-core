@@ -8,7 +8,7 @@
 
 > **updateColumnsWithJS**(`table`, `inputColumns`, `outputColumns`, `generate`, `options?`): `Promise`\<`void`\>
 
-Defined in: src/helpers/updateColumnsWithJS.ts:52
+Defined in: [src/helpers/updateColumnsWithJS.ts:54](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/helpers/updateColumnsWithJS.ts#L54)
 
 Generates columns from selected input columns, keeping other SQL values in
 DuckDB. Call from an asynchronous extension barrier. The callback must return

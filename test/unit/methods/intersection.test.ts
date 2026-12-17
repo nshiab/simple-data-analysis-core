@@ -92,23 +92,20 @@ test("should compute the intersection of geometries", async () => {
   await sdb.close();
 });
 
-test("intersection() should overwrite existing column", async () => {
+test("intersection() should reject overwriting an existing column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([{ lat: 1, lon: 2, lat2: 1.0001, lon2: 2.0001, inter: "old" }]);
   table.createPoints("lat", "lon", "geom1");
   table.createPoints("lat2", "lon2", "geom2");
 
-  // This should now succeed and overwrite "inter"
-  table.intersection("geom1", "geom2", "inter");
-
-  const types = await table.getTypes();
-  expect(types.inter).toStrictEqual("GEOMETRY('EPSG:4326')");
+  table.intersection("geom1", "geom2", "INTER");
+  await expect(table.run()).rejects.toThrow('intersection() the column "INTER" already exists');
 
   await sdb.close();
 });
 
-test("intersection() should overwrite one of the source geometry columns", async () => {
+test("intersection() should reject overwriting one of the source geometry columns", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([{ lat: 1, lon: 2, lat2: 1, lon2: 2 }]);
@@ -116,13 +113,7 @@ test("intersection() should overwrite one of the source geometry columns", async
   table.createPoints("lat2", "lon2", "geom2");
 
   table.intersection("geom1", "geom2", "geom1");
-
-  const types = await table.getTypes();
-  expect(types.geom1).toStrictEqual("GEOMETRY('EPSG:4326')");
-
-  const data = await table.getGeoData({ column: "geom1" });
-  expect(data.features.length).toStrictEqual(1);
-  expect((data.features[0] as { geometry: { type: string } }).geometry.type).toStrictEqual("Point");
+  await expect(table.run()).rejects.toThrow('intersection() the column "geom1" already exists');
 
   await sdb.close();
 });
