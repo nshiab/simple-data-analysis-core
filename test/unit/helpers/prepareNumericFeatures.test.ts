@@ -22,6 +22,37 @@ async function scratchRelations(sdb: SimpleDB): Promise<string[]> {
     });
 }
 
+for (const method of ["normalizeVector", "umap"] as const) {
+  test(`${method} checks output names and preserves column order with one DESCRIBE`, async () => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb.customQuery(`CREATE TABLE source AS
+        SELECT i AS "2", i AS "1", [i, i+1] AS features FROM range(4) rows(i)`);
+      const table = sdb.newTable("source");
+      const original = table.runQuery;
+      let descriptions = 0;
+      table.runQuery = (...args) => {
+        if (/^DESCRIBE\b/i.test(args[0])) descriptions++;
+        return original(...args);
+      };
+      const run = (column: string) =>
+        method === "normalizeVector"
+          ? table.normalizeVector(column, "scaled").run()
+          : table.umap(column, { epochs: 10 }).run();
+
+      await run("features");
+      expect(descriptions).toBe(1);
+      descriptions = 0;
+      await assertRejects(() => run("missing"), Error, "already exists");
+      expect(descriptions).toBe(1);
+      const outputs = method === "normalizeVector" ? ["scaled"] : ["umapX", "umapY"];
+      expect(await table.getColumns()).toEqual(["2", "1", "features", ...outputs]);
+    } finally {
+      await sdb.close();
+    }
+  });
+}
+
 test("prepareNumericFeatures prepares mixed scalars and stable duplicate row identities", async () => {
   const sdb = new SimpleDB();
   try {

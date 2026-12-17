@@ -1,4 +1,3 @@
-import assertNewColumns from "../helpers/assertNewColumns.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import foldIdentifier from "../helpers/foldIdentifier.ts";
 import prepareNumericFeatures from "../helpers/prepareNumericFeatures.ts";
@@ -39,11 +38,18 @@ async function execute(
   options: Options,
 ): Promise<void> {
   const normalization = options.normalization ?? "dimensionMinMax";
-  assertNewColumns(await table.getTypes(), [newColumn], "normalizeVector()");
   const prepared = await prepareNumericFeatures(
     table,
     { kind: "vector", column },
-    { method: "normalizeVector()" },
+    {
+      method: "normalizeVector()",
+      outputColumns: [newColumn],
+      validateRowCount(count) {
+        if (count === 0) {
+          throw new Error("normalizeVector() requires at least one row; the dataset is empty.");
+        }
+      },
+    },
   );
   const connection = table.connection!;
   const q = quoteIdentifier;
@@ -56,9 +62,6 @@ async function execute(
   const normalized = `__sda_normalized_${suffix}`;
 
   try {
-    if (prepared.rowCount === 0) {
-      throw new Error("normalizeVector() requires at least one row; the dataset is empty.");
-    }
     const sourceColumn = prepared.sourceColumns.find(
       (name) => foldIdentifier(name) === foldIdentifier(column),
     )!;

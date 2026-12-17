@@ -1,7 +1,6 @@
 import assertNewColumns from "./assertNewColumns.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import type { PreparedNumericFeatures } from "./prepareNumericFeatures.ts";
-import foldIdentifier from "./foldIdentifier.ts";
 import mergeOptions from "./mergeOptions.ts";
 import queryDB from "./queryDB.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
@@ -35,7 +34,7 @@ export default async function publishPreparedColumns(
   table: SimpleTable,
   prepared: Pick<
     PreparedNumericFeatures,
-    "relation" | "rowIdColumn" | "sourceColumns" | "sourceTemporary"
+    "relation" | "rowIdColumn" | "sourceColumns" | "sourceOid" | "sourceTemporary"
   >,
   options: {
     method: string;
@@ -53,29 +52,10 @@ export default async function publishPreparedColumns(
   const connection = table.connection!;
   const q = quoteIdentifier;
   const source = q(table.name);
-  const tableDetails = (
-    await connection.runAndReadAll(
-      `SELECT table_oid FROM duckdb_tables()
-     WHERE translate(table_name, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') = $1
-       AND schema_name = current_schema()
-       AND database_name IN (current_database(), 'temp')
-       AND temporary = $2
-     LIMIT 1`,
-      [foldIdentifier(table.name), prepared.sourceTemporary],
-    )
-  ).getRowsJS()[0];
-  if (tableDetails === undefined) {
-    throw new Error(`${options.method} requires a materialized source table.`);
-  }
-  const tableOid = tableDetails[0];
-  if (typeof tableOid !== "number" && typeof tableOid !== "bigint") {
-    throw new Error(`${options.method} could not identify the source table.`);
-  }
-
   const indexes = (
     await connection.runAndReadAll(
       "SELECT sql FROM duckdb_indexes() WHERE table_oid = $1 ORDER BY index_name",
-      [tableOid],
+      [prepared.sourceOid],
     )
   )
     .getRowsJS()
