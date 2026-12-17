@@ -2012,7 +2012,7 @@ for (const change of ["remove", "replace", "rename", "retain"]) {
   });
 }
 
-for (const change of ["rename", "remove"]) {
+for (const change of ["rename", "remove", "wildcard"]) {
   test(`cache restores mixed indexes after an FTS column change (${change})`, async () => {
     let runs = 0;
     const compute = (table: SimpleTable) => {
@@ -2020,8 +2020,8 @@ for (const change of ["rename", "remove"]) {
       table
         .loadArray(
           [
-            { id: 1, title: "zebra", vector: [1, 2] },
-            { id: 2, title: "tree", vector: [3, 4] },
+            { id: 1, title: "zebra", notes: "election", vector: [1, 2] },
+            { id: 2, title: "tree", notes: "budget", vector: [3, 4] },
           ],
           { columnTypes: { vector: "FLOAT[2]" } },
         )
@@ -2029,6 +2029,7 @@ for (const change of ["rename", "remove"]) {
         .createVssIndex("vector");
       if (change === "rename")
         table.renameColumns({ id: "key", title: "body", vector: "embedding" });
+      else if (change === "wildcard") table.renameColumns({ title: "*" });
       else table.selectColumns(["id", "vector"]);
     };
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -2049,6 +2050,12 @@ for (const change of ["rename", "remove"]) {
           ).toStrictEqual([1]);
         } else {
           expect(table.indexes).toMatchObject([{ kind: "vss", column: "vector" }]);
+          expect(
+            await sdb.customQuery(
+              "SELECT schema_name FROM duckdb_schemas() WHERE starts_with(schema_name, 'fts_main_')",
+              { returnData: true },
+            ),
+          ).toStrictEqual([]);
         }
       } finally {
         await sdb.close();

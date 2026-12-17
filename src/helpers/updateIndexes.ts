@@ -1,4 +1,5 @@
 import type SimpleTable from "../class/SimpleTable.ts";
+import type { IndexDefinition } from "./indexDefinitions.ts";
 import type { ColumnChanges } from "./pendingOps.ts";
 import foldIdentifier from "./foldIdentifier.ts";
 import mergeOptions from "./mergeOptions.ts";
@@ -21,7 +22,8 @@ export default async function updateIndexes(table: SimpleTable, changes: ColumnC
     // values, while its fields table also stores the name of the text column.
     const idColumn = mappedColumn(index.idColumn, changes, index.kind);
     const textColumn = mappedColumn(index.textColumn, changes, index.kind);
-    if (idColumn === undefined || textColumn === undefined) {
+    // Rebuilding an index on a column renamed to "*" would index every text field.
+    if (idColumn === undefined || textColumn === undefined || textColumn === "*") {
       await table.sdb.customQuery(`PRAGMA drop_fts_index(${quoteIdentifier(table.name)});`);
       table.indexes.splice(i, 1);
       continue;
@@ -47,7 +49,7 @@ export default async function updateIndexes(table: SimpleTable, changes: ColumnC
 function mappedColumn(
   column: string,
   changes: ColumnChanges[],
-  kind: "fts" | "vss",
+  kind: IndexDefinition["kind"],
 ): string | undefined {
   for (const change of changes) {
     if (change === "clear") return undefined;
