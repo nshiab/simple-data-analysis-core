@@ -9,6 +9,7 @@ import type {
   MaterializedInputSelect,
   TableSchema,
 } from "./pendingOps.ts";
+import updateIndexes from "./updateIndexes.ts";
 import cleanSQL from "./cleanSQL.ts";
 import referencedTables from "./referencedTables.ts";
 import ensureSpatial from "./ensureSpatial.ts";
@@ -176,6 +177,9 @@ async function replayEntries(sdb: SimpleDB, pendingEntries: PendingEntry[]): Pro
         await runOpenSegment();
         executing = table;
         await op.execute();
+        if (table.indexes.length && op.columnChanges) {
+          await updateIndexes(table, [op.columnChanges]);
+        }
         executing = null;
         current = null;
         continue;
@@ -468,6 +472,13 @@ async function executeFused(
         fusedError instanceof Error ? fusedError.message : String(fusedError)
       }`,
     );
+    return;
+  }
+  // A single statement can drop a column and reuse its name. Apply the
+  // changes in order and reconcile the physical index only once.
+  if (table.indexes.length) {
+    const changes = ops.flatMap((op) => op.columnChanges ?? []);
+    if (changes.length) await updateIndexes(table, changes);
   }
 }
 
@@ -488,6 +499,7 @@ async function runStepwise(table: SimpleTable, op: RelationalOp): Promise<void> 
       noClean: true,
     }),
   );
+  if (table.indexes.length && op.columnChanges) await updateIndexes(table, [op.columnChanges]);
 }
 
 async function prepareCte(

@@ -344,8 +344,8 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Renames the current table.
-   * The new name must not belong to another registered table, ignoring ASCII letter case.
+   * Renames the current table to an unused name (case-insensitive for A–Z).
+   * Renaming drops its full-text index. Pass any custom settings again on the next {@link bm25} call.
    *
    * @example
    * ```ts
@@ -1015,11 +1015,11 @@ export default class SimpleTable extends Simple {
   /**
    * Creates a full-text search (FTS) index on a specified text column using DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
    *
-   * If an FTS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-   * The index definition is recorded in {@link indexes}. The {@link bm25}
-   * method requires an FTS index and creates one automatically when needed.
-   * DuckDB FTS indexes do not update automatically when the table changes; use
-   * `overwrite: true` to rebuild the index after modifying the table.
+   * This method reuses an existing index. The {@link indexes} entry tracks
+   * renames of the ID and text columns. Removing or converting either column
+   * drops the index. {@link bm25} creates a new index on demand.
+   * After editing indexed values or changing which rows the table contains,
+   * use `overwrite: true` to rebuild the index.
    *
    * @example
    * ```ts
@@ -1056,7 +1056,7 @@ export default class SimpleTable extends Simple {
    * // Logs: "FTS index created successfully."
    * ```
    * @param idColumn - The column containing the document identifiers.
-   * @param textColumn - The column containing the text to search.
+   * @param textColumn - The name of one text column to search. The `*` wildcard is not supported.
    * @param options - An optional object with configuration options:
    * @param options.stemmer - The stemmer to use for the FTS index. Supports multiple languages or "none" to disable stemming. Defaults to "porter".
    * @param options.stopwords - The table containing the stopwords to use for the FTS index. Supports multiple languages or "none" to disable stopwords. Defaults to "english".
@@ -1355,9 +1355,9 @@ export default class SimpleTable extends Simple {
    *
    * This method creates the required index with DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
    * It reuses the table's existing FTS index unless `overwriteIndex` is `true`.
-   * DuckDB FTS indexes do not update automatically when the source table
-   * changes; use `overwriteIndex: true` to rebuild the index after modifying
-   * the table.
+   * After editing indexed values or changing which rows the table contains,
+   * use `overwriteIndex: true` to rebuild the index. See {@link createFtsIndex}
+   * for how column changes affect the index.
    *
    * @example
    * ```ts
@@ -1434,7 +1434,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param text - The search query text to match against the text column.
    * @param idColumn - The name of the column containing unique identifiers for each row.
-   * @param textColumn - The name of the column containing the text to search.
+   * @param textColumn - The name of one text column to search. The `*` wildcard is not supported.
    * @param count - The number of top-ranked results to return.
    * @param options - An optional object with configuration options:
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the search results.

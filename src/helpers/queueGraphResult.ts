@@ -51,6 +51,7 @@ export default function queueGraphResult(
 
   queueOp(outputTable, {
     kind: "fusable",
+    columnChanges: "clear",
     method: result.method,
     parameters: result.parameters,
     needsSchema: true,

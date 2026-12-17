@@ -12,6 +12,7 @@ export default function selectColumns(simpleTable: SimpleTable, columns: string 
   const selectedColumns = stringToArray(columns);
   queueOp(simpleTable, {
     kind: "fusable",
+    columnChanges: { keep: selectedColumns },
     method: "selectColumns()",
     parameters: { columns },
     needsSchema: false,

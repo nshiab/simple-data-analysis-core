@@ -59,6 +59,7 @@ export default function correlations(
 
   queueOp(simpleTable, {
     kind: "fusable",
+    columnChanges: { keep: options.by ?? [] },
     method: "correlations()",
     parameters: { options },
     needsSchema: true,

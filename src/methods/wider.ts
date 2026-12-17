@@ -23,6 +23,7 @@ export default function wider(
   options = structuredClone(options);
   queueOp(simpleTable, {
     kind: "barrier",
+    columnChanges: { remove: [namesFrom, valuesFrom] },
     method: "wider()",
     parameters: { namesFrom, valuesFrom, options },
     execute: async () => {

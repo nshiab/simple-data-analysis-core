@@ -1,3 +1,7 @@
+import foldIdentifier from "../helpers/foldIdentifier.ts";
+import getColumnNameMap from "../helpers/getColumnNameMap.ts";
+import type { ColumnChanges } from "../helpers/pendingOps.ts";
+import updateIndexes from "../helpers/updateIndexes.ts";
 import ensureSpatial from "../helpers/ensureSpatial.ts";
 import prepareGeometry from "../helpers/prepareGeometry.ts";
 import geometryFromJSON from "../helpers/geometryFromJSON.ts";
@@ -119,6 +123,7 @@ async function executeUpdateWithJS(
 
   try {
     let first = true;
+    const changes: ColumnChanges[] = [];
     let accumulatorSchema: string | undefined;
     let lastRowid = -1n;
     let sawRows = false;
@@ -176,6 +181,23 @@ async function executeUpdateWithJS(
               modified.map((row) => Object.fromEntries(newKeys.map((key) => [key, row[key]]))),
               options.columnTypes,
             );
+      if (first && simpleTable.indexes.length) {
+        const retained = keys.filter((key) => source.types.has(key));
+        if (added) {
+          // JavaScript treats a case-only rename as a new key with an inferred type.
+          const names = getColumnNameMap(types);
+          const renames: [string, string][] = [];
+          for (const [i, key] of newKeys.entries()) {
+            const original = names.get(foldIdentifier(key));
+            if (original !== undefined && types[original] === added.types[i]) {
+              renames.push([original, key]);
+              retained.push(key);
+            }
+          }
+          if (renames.length) changes.push({ rename: Object.fromEntries(renames) });
+        }
+        changes.push({ keep: retained });
+      }
       const outputGeometry = keys.filter(
         (key) =>
           geometryColumns.includes(key) ||
@@ -281,6 +303,7 @@ ALTER TABLE ${prefix}.${quoteIdentifier(accumulator)} RENAME TO ${quoteIdentifie
         simpleTable.name,
       )};`,
     );
+    if (changes.length) await updateIndexes(simpleTable, changes);
   } finally {
     await simpleTable.sdb.customQuery(
       `DROP TABLE IF EXISTS ${quoteIdentifier(accumulator)};

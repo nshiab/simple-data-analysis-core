@@ -10809,8 +10809,8 @@ await table.removeTable();
 
 Defined in: [src/class/SimpleTable.ts:360](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L360)
 
-Renames the current table.
-The new name must not belong to another registered table, ignoring ASCII letter case.
+Renames the current table to an unused name (case-insensitive for A–Z).
+Renaming drops its full-text index. Pass any custom settings again on the next [bm25](#bm25) call.
 
 ###### Parameters
 
@@ -11282,9 +11282,9 @@ matches using factors including term frequency and document length.
 
 This method creates the required index with DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
 It reuses the table's existing FTS index unless `overwriteIndex` is `true`.
-DuckDB FTS indexes do not update automatically when the source table
-changes; use `overwriteIndex: true` to rebuild the index after modifying
-the table.
+After editing indexed values or changing which rows the table contains,
+use `overwriteIndex: true` to rebuild the index. See [createFtsIndex](#createftsindex)
+for how column changes affect the index.
 
 ###### Parameters
 
@@ -11304,7 +11304,7 @@ The name of the column containing unique identifiers for each row.
 
 `string`
 
-The name of the column containing the text to search.
+The name of one text column to search. The `*` wildcard is not supported.
 
 ###### count
 
@@ -11477,11 +11477,11 @@ Defined in: [src/class/SimpleTable.ts:1071](https://github.com/nshiab/simple-dat
 
 Creates a full-text search (FTS) index on a specified text column using DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
 
-If an FTS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-The index definition is recorded in [indexes](#indexes). The [bm25](#bm25)
-method requires an FTS index and creates one automatically when needed.
-DuckDB FTS indexes do not update automatically when the table changes; use
-`overwrite: true` to rebuild the index after modifying the table.
+This method reuses an existing index. The [indexes](#indexes) entry tracks
+renames of the ID and text columns. Removing or converting either column
+drops the index. [bm25](#bm25) creates a new index on demand.
+After editing indexed values or changing which rows the table contains,
+use `overwrite: true` to rebuild the index.
 
 ###### Parameters
 
@@ -11495,7 +11495,7 @@ The column containing the document identifiers.
 
 `string`
 
-The column containing the text to search.
+The name of one text column to search. The `*` wildcard is not supported.
 
 ###### options?
 
@@ -15332,7 +15332,7 @@ The database, table or DuckDB connection that needs the extension.
 
 ##### name
 
-`"spatial"` \| `"vss"` \| `"fts"` \| `"sqlite"` \| `"httpfs"` \| `"osmium"` \| `"rapidfuzz"`
+`"vss"` \| `"fts"` \| `"spatial"` \| `"sqlite"` \| `"httpfs"` \| `"osmium"` \| `"rapidfuzz"`
 
 The extension to load.
 
@@ -15357,6 +15357,39 @@ A promise that resolves when the extension is ready.
 ```ts
 import { ensureExtension } from "@nshiab/simple-data-analysis-core/helpers";
 await ensureExtension(sdb, "vss");
+```
+
+***
+
+### foldIdentifier()
+
+> **foldIdentifier**(`identifier`): `string`
+
+Defined in: [src/helpers/foldIdentifier.ts:15](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/helpers/foldIdentifier.ts#L15)
+
+Normalizes a column or table name for case-insensitive comparison in DuckDB.
+DuckDB treats A–Z and a–z as equivalent and leaves other characters unchanged.
+
+#### Parameters
+
+##### identifier
+
+`string`
+
+The column or table name to compare.
+
+#### Returns
+
+`string`
+
+The normalized identifier.
+
+#### Example
+
+```ts
+import { foldIdentifier } from "@nshiab/simple-data-analysis-core/helpers";
+
+foldIdentifier("ID") === foldIdentifier("id"); // true
 ```
 
 ***

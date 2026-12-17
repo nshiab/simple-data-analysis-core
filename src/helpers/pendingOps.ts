@@ -1,5 +1,19 @@
 import type { DuckDBValue } from "@duckdb/node-api";
 
+/** How an operation affects references to its input columns. */
+export type ColumnChanges =
+  | "clear"
+  | { keep: string | string[] }
+  | { remove: string | string[] }
+  | { rename: Record<string, string> }
+  | { convert: Record<string, string> }
+  | ((column: string) => string);
+
+type ColumnOperation = {
+  /** Applied in queue order only after the operation succeeds. */
+  columnChanges?: ColumnChanges;
+};
+
 /**
  * The types of a table's schema, as returned by DESCRIBE: column names mapped
  * to DuckDB types (e.g., { name: "VARCHAR", salary: "BIGINT" }).
@@ -16,7 +30,7 @@ export type MaterializedInputSelect = {
  * in the same segment compose as CTEs. A preparation callback starts a new
  * segment after the preceding steps materialize.
  */
-export type FusableOp = {
+export type FusableOp = ColumnOperation & {
   kind: "fusable";
   /** The SDA method that queued the operation (e.g., "filter()"). */
   method: string;
@@ -83,7 +97,7 @@ export type FusableOp = {
  * A queued operation that starts a fused segment from an external relational
  * source instead of consuming the target table's current contents.
  */
-export type SourceOp = {
+export type SourceOp = ColumnOperation & {
   kind: "source";
   /** The SDA method that queued the source (e.g., "loadData()"). */
   method: string;
@@ -112,7 +126,7 @@ export type RelationalOp = SourceOp | FusableOp;
  * be expressed as a single SELECT). Barriers execute in order between fused
  * segments.
  */
-export type BarrierOp = {
+export type BarrierOp = ColumnOperation & {
   kind: "barrier";
   /** The SDA method that queued the operation (e.g., "loadData()"). */
   method: string;
