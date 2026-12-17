@@ -185,8 +185,6 @@ import type { PendingOp } from "../helpers/pendingOps.ts";
  *
  * Represents a table within a SimpleDB database, capable of handling tabular, geospatial, and vector data.
  * SimpleTable instances are typically created via a SimpleDB instance.
- * New columns need unused names. Names are case-insensitive for A–Z only,
- * so `id` and `ID` conflict, while `É` and `é` are distinct.
  *
  * @example
  * ```ts
@@ -2409,7 +2407,7 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Ignore missing source columns when renaming across many tables
+   * // Ignore missing source columns
    * await table.renameColumns({ "product_id": "productId" }, { strict: false }).log();
    * ```
    * @param names - An object mapping old column names to their new column names (e.g., `{ "oldName": "newName", "anotherOld": "anotherNew" }`).
