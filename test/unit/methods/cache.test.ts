@@ -253,50 +253,44 @@ test("should restore fixed array types and VSS indexes from cache", async () => 
     computationRuns++;
     table.loadArray(
       [
-        { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround) },
-        { id: 2, embedding: [0.4, 0.5, 0.6].map(Math.fround) },
+        { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround), title: [1, 0] },
+        { id: 2, embedding: [0.4, 0.5, 0.6].map(Math.fround), title: [0, 1] },
       ],
-      { columnTypes: { embedding: "FLOAT[3]" } },
+      { columnTypes: { embedding: "FLOAT[3]", title: "FLOAT[2]" } },
     );
-    table.createVssIndex("embedding", {
-      efConstruction: 64,
-      efSearch: 32,
-      M: 8,
-    });
+    table
+      .createVssIndex("embedding", { efConstruction: 64, efSearch: 32, M: 8 })
+      .createVssIndex("title", { efConstruction: 128, efSearch: 64, M: 16 });
   };
-  const getIndexCount = async (sdb: SimpleDB) => {
-    const indexes = (await sdb.customQuery(
-      "SELECT index_name FROM duckdb_indexes() WHERE table_name = 'cacheVssIndex'",
+  const getIndexes = (sdb: SimpleDB) =>
+    sdb.customQuery(
+      "SELECT index_name, expressions, sql FROM duckdb_indexes() WHERE table_name = 'cacheVssIndex' ORDER BY expressions",
       { returnData: true },
-    )) as { index_name: string }[];
-    return indexes.length;
-  };
+    );
 
   const firstSdb = new SimpleDB();
   const firstTable = firstSdb.newTable("cacheVssIndex");
   await firstTable.cache(createCompute(firstTable));
-  expect(await getIndexCount(firstSdb)).toStrictEqual(1);
-  expect((await firstTable.getTypes()).embedding).toStrictEqual("FLOAT[3]");
+  const definitions = structuredClone(firstTable.indexes);
+  expect(definitions).toMatchObject([
+    { kind: "vss", column: "embedding", options: { efConstruction: 64, efSearch: 32, M: 8 } },
+    { kind: "vss", column: "title", options: { efConstruction: 128, efSearch: 64, M: 16 } },
+  ]);
+  // Compare the full index SQL after every rebuild, including per-column settings.
+  const physical = await getIndexes(firstSdb);
+  expect(physical).toMatchObject([
+    { index_name: definitions[0].name, expressions: "[embedding]" },
+    { index_name: definitions[1].name, expressions: "[title]" },
+  ]);
+  const types = { embedding: "FLOAT[3]", title: "FLOAT[2]" };
+  expect(await firstTable.getTypes()).toMatchObject(types);
   const cacheSources = parseJson(readFileSync(".sda-cache/sources.json", "utf-8")) as {
-    [key: string]: {
-      file: string | null;
-      indexes?: Array<{
-        kind: string;
-        name: string;
-        column?: string;
-        options: Record<string, unknown>;
-      }>;
-    };
+    [key: string]: { file: string | null; indexes?: SimpleTable["indexes"] };
   };
   const cacheSource = Object.values(cacheSources).find(({ indexes }) =>
     indexes?.some(({ kind }) => kind === "vss"),
   );
-  expect(cacheSource?.indexes?.[0]).toStrictEqual({
-    kind: "vss",
-    name: "vss_cosine_index_cachevssindex",
-    column: "embedding",
-    options: { efConstruction: 64, efSearch: 32, M: 8 },
-  });
+  expect(cacheSource?.indexes).toStrictEqual(definitions);
   if (cacheSource?.file === undefined || cacheSource.file === null) {
     throw new Error("The VSS cache test did not create an artifact.");
   }
@@ -310,9 +304,9 @@ test("should restore fixed array types and VSS indexes from cache", async () => 
 
   await firstTable.cache(createCompute(firstTable));
   expect(computationRuns).toStrictEqual(1);
-  expect(await getIndexCount(firstSdb)).toStrictEqual(1);
-  expect(firstTable.indexes.length).toStrictEqual(1);
-  expect((await firstTable.getTypes()).embedding).toStrictEqual("FLOAT[3]");
+  expect(await getIndexes(firstSdb)).toStrictEqual(physical);
+  expect(firstTable.indexes).toStrictEqual(definitions);
+  expect(await firstTable.getTypes()).toMatchObject(types);
   await firstSdb.close();
 
   const secondSdb = new SimpleDB();
@@ -320,9 +314,9 @@ test("should restore fixed array types and VSS indexes from cache", async () => 
   await secondTable.cache(createCompute(secondTable));
 
   expect(computationRuns).toStrictEqual(1);
-  expect(await getIndexCount(secondSdb)).toStrictEqual(1);
-  expect(secondTable.indexes.length).toStrictEqual(1);
-  expect((await secondTable.getTypes()).embedding).toStrictEqual("FLOAT[3]");
+  expect(await getIndexes(secondSdb)).toStrictEqual(physical);
+  expect(secondTable.indexes).toStrictEqual(definitions);
+  expect(await secondTable.getTypes()).toMatchObject(types);
   await secondSdb.close();
 });
 test("should restore FTS indexes from cache", async () => {

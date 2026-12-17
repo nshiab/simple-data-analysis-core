@@ -3,6 +3,48 @@ import { assertRejects } from "../../helpers/assertions.ts";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
 
+test("VSS settings follow the surviving vector when a name is reused", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("clips");
+    await table
+      .loadArray([{ audio: [1, 0], transcript: [0, 1] }], {
+        columnTypes: { audio: "FLOAT[2]", transcript: "FLOAT[2]" },
+      })
+      .createVssIndex("audio", { M: 8 })
+      .createVssIndex("transcript", { M: 16 })
+      .run();
+    const [audio, transcript] = table.indexes;
+
+    await table
+      .removeColumns("AUDIO")
+      .renameColumns({ transcript: "audio" })
+      .addColumn("transcript", "FLOAT[2]", "[1, 1]")
+      .run();
+    expect(table.indexes).toStrictEqual([{ ...transcript, column: "audio" }]);
+
+    // DuckDB dropped both physical indexes when it replaced the table.
+    await table.createVssIndex("audio").createVssIndex("transcript").run();
+    expect(table.indexes).toMatchObject([
+      { name: transcript.name, column: "audio", options: { M: 16 } },
+      { column: "transcript", options: { efSearch: 512 } },
+    ]);
+    expect(table.indexes[1].options).not.toHaveProperty("M");
+    expect(table.indexes[1].name).not.toBe(audio.name);
+    expect(
+      await sdb.customQuery(
+        "SELECT index_name, expressions FROM duckdb_indexes() WHERE table_name = 'clips' ORDER BY expressions",
+        { returnData: true },
+      ),
+    ).toStrictEqual([
+      { index_name: transcript.name, expressions: "[audio]" },
+      { index_name: table.indexes[1].name, expressions: "[transcript]" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should change the name of one column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();

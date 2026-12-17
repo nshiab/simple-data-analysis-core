@@ -124,27 +124,29 @@ test("writeDB embeds queued FTS and VSS index definitions and physical indexes",
       .newTable("vectors")
       .loadArray(
         [
-          { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround) },
-          { id: 2, embedding: [0.9, 0.1, 0.2].map(Math.fround) },
+          { id: 1, embedding: [0.1, 0.2, 0.3].map(Math.fround), title: [1, 0] },
+          { id: 2, embedding: [0.9, 0.1, 0.2].map(Math.fround), title: [0, 1] },
         ],
-        { columnTypes: { embedding: "FLOAT[3]" } },
+        { columnTypes: { embedding: "FLOAT[3]", title: "FLOAT[2]" } },
       )
-      .createVssIndex("embedding", {
-        M: 8,
-        efConstruction: 32,
-      });
+      .createVssIndex("embedding", { M: 8, efConstruction: 32 })
+      .createVssIndex("title", { M: 16, efSearch: 64 });
     await source.writeDB(file);
     const destination = db();
     await destination.loadDB(file);
     const restored = await destination.getTable("articles");
     expect(restored.indexes).toStrictEqual(articles.indexes);
+    expect(vectors.indexes).toHaveLength(2);
     expect((await destination.getTable("vectors")).indexes).toStrictEqual(vectors.indexes);
     expect(
       await destination.customQuery(
-        "SELECT index_name FROM duckdb_indexes() WHERE database_name = current_database();",
+        "SELECT index_name, expressions FROM duckdb_indexes() WHERE database_name = current_database() ORDER BY expressions;",
         { returnData: true },
       ),
-    ).toStrictEqual([{ index_name: vectors.indexes[0].name }]);
+    ).toStrictEqual([
+      { index_name: vectors.indexes[0].name, expressions: "[embedding]" },
+      { index_name: vectors.indexes[1].name, expressions: "[title]" },
+    ]);
     expect(await restored.bm25("tomato", "id", "text", 5).getValues("id")).toStrictEqual(["pasta"]);
   });
 });
@@ -167,7 +169,7 @@ test("DuckDB files with physical vector indexes load without SDA index definitio
   await withDbFiles(async ({ directory, db }) => {
     const file = join(directory, "physical-index.db");
     const source = db();
-    source
+    const vectors = source
       .newTable("vectors")
       .loadArray(
         [
@@ -186,7 +188,7 @@ test("DuckDB files with physical vector indexes load without SDA index definitio
       await destination.customQuery("SELECT index_name FROM duckdb_indexes();", {
         returnData: true,
       }),
-    ).toStrictEqual([{ index_name: "vss_cosine_index_vectors" }]);
+    ).toStrictEqual([{ index_name: vectors.indexes[0].name }]);
   });
 });
 

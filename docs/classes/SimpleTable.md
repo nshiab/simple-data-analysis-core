@@ -469,7 +469,7 @@ mutate this array directly.
 
 ```ts
 console.log(table.indexes);
-// [{ kind: "vss", name: "vss_cosine_index_articles", ... }]
+// [{ kind: "vss", column: "embedding", ... }]
 ```
 
 #### Default Value
