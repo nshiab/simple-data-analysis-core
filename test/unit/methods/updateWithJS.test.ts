@@ -1335,3 +1335,56 @@ for (const shadow of ["temporary", "search path"]) {
     }
   });
 }
+
+test("updateWithJS preserves compatible indexes across case-only column renames", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("articles");
+    await table
+      .loadArray(
+        [
+          { id: 1, title: "tree", vector: [1, 2] },
+          { id: 2, title: "snow", vector: [3, 4] },
+        ],
+        { columnTypes: { vector: "FLOAT[2]" } },
+      )
+      .createFtsIndex("id", "title", { stemmer: "none" })
+      .createVssIndex("Vector", { M: 8 })
+      .updateWithJS(
+        (rows) => rows.map(({ id, title, vector }) => ({ ID: id, TITLE: title, VECTOR: vector })),
+        { batchSize: 1 },
+      )
+      .run();
+
+    expect(table.indexes).toMatchObject([
+      { kind: "fts", idColumn: "ID", textColumn: "TITLE", options: { stemmer: "none" } },
+      { kind: "vss", column: "VECTOR", options: { M: 8 } },
+    ]);
+    expect(
+      await sdb.customQuery("SELECT field FROM fts_main_articles.fields", { returnData: true }),
+    ).toStrictEqual([{ field: "TITLE" }]);
+    expect(
+      await table.bm25("tree", "ID", "TITLE", 1, { outputTable: "results" }).getValues("ID"),
+    ).toStrictEqual([1]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("updateWithJS discards indexes when case-only replacements have incompatible types", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("articles");
+    await table
+      .loadArray([{ id: 1, title: "tree", vector: [1, 2] }], {
+        columnTypes: { vector: "FLOAT[2]" },
+      })
+      .createFtsIndex("id", "title")
+      .createVssIndex("vector")
+      .updateWithJS((rows) => rows.map(({ id }) => ({ id, TITLE: 1, VECTOR: "text" })))
+      .run();
+    expect(table.indexes).toStrictEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
