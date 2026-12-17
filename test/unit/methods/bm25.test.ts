@@ -305,3 +305,17 @@ test("ranks by relevance and preserves a user score column", async () => {
     await sdb.close();
   }
 });
+
+test("bm25 rejects the text wildcard before registering an output table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("articles");
+    expect(() => table.bm25("tree", "id", "*", 1, { outputTable: "matches" })).toThrow(
+      'bm25() requires one text column. The "*" wildcard is not supported.',
+    );
+    expect(sdb.getTables()).toStrictEqual([table]);
+    expect(table.pendingOps).toHaveLength(0);
+  } finally {
+    await sdb.close();
+  }
+});

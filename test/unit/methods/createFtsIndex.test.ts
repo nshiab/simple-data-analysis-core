@@ -312,3 +312,16 @@ test("reloading the same columns clears FTS before indexing the new documents", 
     await sdb.close();
   }
 });
+
+test("createFtsIndex rejects the text wildcard before queueing work", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable("articles");
+    expect(() => table.createFtsIndex("id", "*")).toThrow(
+      'createFtsIndex() requires one text column. The "*" wildcard is not supported.',
+    );
+    expect(table.pendingOps).toHaveLength(0);
+  } finally {
+    await sdb.close();
+  }
+});

@@ -5,7 +5,7 @@ import type SimpleTable from "../class/SimpleTable.ts";
 import queryDB from "../helpers/queryDB.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queueOp from "../helpers/queueOp.ts";
-import { executeCreateFtsIndex } from "./createFtsIndex.ts";
+import { assertFtsTextColumn, executeCreateFtsIndex } from "./createFtsIndex.ts";
 
 export default function bm25(
   simpleTable: SimpleTable,
@@ -57,6 +57,7 @@ export default function bm25(
     verbose?: boolean;
   } = {},
 ): SimpleTable {
+  assertFtsTextColumn(textColumn, "bm25()");
   options = structuredClone(options);
   const outputTable =
     typeof options.outputTable === "string"

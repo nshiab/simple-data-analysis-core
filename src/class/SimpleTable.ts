@@ -1056,7 +1056,7 @@ export default class SimpleTable extends Simple {
    * // Logs: "FTS index created successfully."
    * ```
    * @param idColumn - The column containing the document identifiers.
-   * @param textColumn - The column containing the text to search.
+   * @param textColumn - The name of one text column to search. The `*` wildcard is not supported.
    * @param options - An optional object with configuration options:
    * @param options.stemmer - The stemmer to use for the FTS index. Supports multiple languages or "none" to disable stemming. Defaults to "porter".
    * @param options.stopwords - The table containing the stopwords to use for the FTS index. Supports multiple languages or "none" to disable stopwords. Defaults to "english".
@@ -1434,7 +1434,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param text - The search query text to match against the text column.
    * @param idColumn - The name of the column containing unique identifiers for each row.
-   * @param textColumn - The name of the column containing the text to search.
+   * @param textColumn - The name of one text column to search. The `*` wildcard is not supported.
    * @param count - The number of top-ranked results to return.
    * @param options - An optional object with configuration options:
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the search results.

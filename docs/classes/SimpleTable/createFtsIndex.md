@@ -30,7 +30,7 @@ The column containing the document identifiers.
 
 `string`
 
-The column containing the text to search.
+The name of one text column to search. The `*` wildcard is not supported.
 
 ### options?
 

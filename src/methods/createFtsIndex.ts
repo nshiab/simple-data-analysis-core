@@ -5,6 +5,12 @@ import type SimpleTable from "../class/SimpleTable.ts";
 import type { FtsIndexDefinition } from "../helpers/indexDefinitions.ts";
 import buildCreateIndexQuery from "../helpers/indexQueries.ts";
 
+export function assertFtsTextColumn(textColumn: string, method: string) {
+  if (textColumn === "*") {
+    throw new Error(`${method} requires one text column. The "*" wildcard is not supported.`);
+  }
+}
+
 export default function createFtsIndex(
   simpleTable: SimpleTable,
   idColumn: string,
@@ -47,6 +53,7 @@ export default function createFtsIndex(
     verbose?: boolean;
   } = {},
 ) {
+  assertFtsTextColumn(textColumn, "createFtsIndex()");
   // Index creation is multi-statement by nature: it executes as a barrier.
   options = structuredClone(options);
   queueOp(simpleTable, {

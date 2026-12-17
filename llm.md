@@ -11304,7 +11304,7 @@ The name of the column containing unique identifiers for each row.
 
 `string`
 
-The name of the column containing the text to search.
+The name of one text column to search. The `*` wildcard is not supported.
 
 ###### count
 
@@ -11495,7 +11495,7 @@ The column containing the document identifiers.
 
 `string`
 
-The column containing the text to search.
+The name of one text column to search. The `*` wildcard is not supported.
 
 ###### options?
 
