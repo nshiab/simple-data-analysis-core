@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.35**](../index.md)
+[**Simple Data Analysis Core v2.1.36**](../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **assertNewColumns**(`schema`, `newColumns`, `method`): `void`
 
-Defined in: [src/helpers/assertNewColumns.ts:19](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/helpers/assertNewColumns.ts#L19)
+Defined in: [src/helpers/assertNewColumns.ts:19](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/helpers/assertNewColumns.ts#L19)
 
 Checks proposed output names against the input schema and each other.
 Column names are case-insensitive for A–Z only, even when quoted.

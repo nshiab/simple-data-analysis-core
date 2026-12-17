@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.35**](../../index.md)
+[**Simple Data Analysis Core v2.1.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **rolling**(`column`, `newColumn`, `stat`, `preceding`, `following`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:6951](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L6951)
+Defined in: [src/class/SimpleTable.ts:6951](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleTable.ts#L6951)
 
 Computes rolling aggregations (e.g., rolling average, min, max) over a specified column.
 For rows without enough preceding or following rows to form a complete window, `NULL` will be returned.

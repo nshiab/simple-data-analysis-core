@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.35**](../../index.md)
+[**Simple Data Analysis Core v2.1.36**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **hasTable**(`table`): `Promise`\<`boolean`\>
 
-Defined in: [src/class/SimpleDB.ts:787](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleDB.ts#L787)
+Defined in: [src/class/SimpleDB.ts:787](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.36/src/class/SimpleDB.ts#L787)
 
 Checks if a table exists in the database.
 
