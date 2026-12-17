@@ -380,6 +380,37 @@ test.each([
   }
 });
 
+test("wider keeps DuckDB's header order and quotes literal keys", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("SET default_order = 'DESC'");
+    const table = sdb.newTable().loadArray([
+      { id: 1, label: "z", amount: 1 },
+      { id: 1, label: "O'Brien", amount: 2 },
+      { id: 1, label: "", amount: 3 },
+      { id: 1, label: null, amount: 4 },
+    ]);
+    await table.wider("label", "amount", { stat: "sum" }).run();
+    expect(await table.getColumns()).toEqual(["id", "''", "O'Brien", "z"]);
+    expect(await table.getData()).toEqual([{ id: 1, "''": 3, "O'Brien": 2, z: 1 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("wider preserves a leading byte order mark in a pivot key", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "CREATE TABLE input AS SELECT 1 AS id, chr(65279) || 'key' AS label, 42 AS amount",
+    );
+    const table = sdb.newTable("input").wider("label", "amount");
+    expect(await table.getData()).toEqual([{ id: 1, "\uFEFFkey": 42 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("rejects dynamic labels that would be truncated when read as column names", async () => {
   const sdb = new SimpleDB();
   try {

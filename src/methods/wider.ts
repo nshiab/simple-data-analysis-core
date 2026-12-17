@@ -1,6 +1,7 @@
 import roundExpression from "../helpers/roundExpression.ts";
 import { isNumericScalarType } from "../helpers/prepareNumericFeatures.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
+import parseValue from "../helpers/parseValue.ts";
 import requireColumn from "../helpers/requireColumn.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
@@ -55,14 +56,18 @@ export default function wider(
       );
       const name = quoteIdentifier(nameColumn);
       const pivotKey = `CAST(${name} AS VARCHAR)`;
-      // Dynamic PIVOT silently suffixes conflicting names. Inspect the same
-      // distinct keys first, excluding NULL and using DuckDB's empty label.
+      // Check the headers before DuckDB can suffix duplicates. Pass the sorted
+      // keys to PIVOT so it doesn't scan the input again to discover them.
+      // Prefix each distinct key so the driver preserves a leading U+FEFF.
       const headers = await queryDB(
         simpleTable,
-        `SELECT DISTINCT ${pivotKey} AS header FROM ${table} WHERE ${name} IS NOT NULL`,
+        `SELECT ' ' || header AS label FROM (
+          SELECT DISTINCT ${pivotKey} AS header FROM ${table} WHERE ${name} IS NOT NULL
+        ) ORDER BY header ASC`,
         { ...queryOptions, returnData: true },
       );
-      const labels = (headers ?? []).map(({ header }) => (header === "" ? "''" : String(header)));
+      const keys = (headers ?? []).map(({ label }) => String(label).slice(1));
+      const labels = keys.map((key) => (key === "" ? "''" : key));
       assertNewColumns({}, [...groups, ...labels], "wider()");
 
       if (stat === undefined) {
@@ -88,7 +93,7 @@ export default function wider(
       }
       await queryDB(
         simpleTable,
-        `CREATE OR REPLACE TABLE ${table} AS SELECT * FROM (PIVOT ${table} ON ${pivotKey} USING ${expression});`,
+        `CREATE OR REPLACE TABLE ${table} AS SELECT * FROM (PIVOT ${table} ON ${pivotKey} IN (${keys.map(parseValue).join(", ")}) USING ${expression});`,
         queryOptions,
       );
     },
