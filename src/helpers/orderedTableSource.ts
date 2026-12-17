@@ -1,4 +1,4 @@
-import freshColumnName from "./freshColumnName.ts";
+import freshIdentifier from "./freshIdentifier.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
 
 /**
@@ -11,7 +11,7 @@ export default function orderedTableSource(
   reservedNames: string[],
   exclude: string[] = [],
 ) {
-  const name = freshColumnName(reservedNames, "rowid");
+  const name = freshIdentifier(reservedNames, "rowid");
   const order = quoteIdentifier(name);
   const source = quoteIdentifier(table);
   const excluded = exclude.map(quoteIdentifier);

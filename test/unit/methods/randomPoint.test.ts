@@ -169,6 +169,23 @@ test("randomPoint() rejects using the input geometry as the output", async () =>
   await sdb.close();
 });
 
+test.each(["base", "ATTEMPTS", "valid_points", "Generated"])(
+  "randomPoint() handles an input table named %s",
+  async (name) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb
+        .newTable(name)
+        .loadArray([{ id: 1 }])
+        .addColumn("geom", "geometry('EPSG:4326')", "ST_MakeEnvelope(0, 0, 1, 1)")
+        .randomPoint("point", 10);
+      expect(await table.getRowCount({ conditions: "ST_Within(point, geom)" })).toBe(1);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
+
 test("randomPoint() keeps one row per input when user row IDs repeat", async () => {
   const sdb = new SimpleDB();
   const rows = [

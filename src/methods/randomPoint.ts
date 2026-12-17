@@ -1,4 +1,4 @@
-import freshColumnName from "../helpers/freshColumnName.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
@@ -77,11 +77,14 @@ function randomPointQuery(
 ) {
   // A user field named rowid can contain duplicates or NULLs. In that case
   // number the input once, so all references agree on the same unique IDs.
-  const id = freshColumnName(columns, "rowid");
+  const id = freshIdentifier(columns, "rowid");
   const numbered = id !== "rowid";
-  const source = numbered
-    ? quoteIdentifier(freshColumnName([table], "_sda_points"))
-    : quoteIdentifier(table);
+  const cte = (name: string) => quoteIdentifier(freshIdentifier([table], name));
+  const base = cte("base");
+  const attempts = cte("attempts");
+  const validPoints = cte("valid_points");
+  const generated = cte("generated");
+  const source = numbered ? cte("_sda_points") : quoteIdentifier(table);
   const input = numbered
     ? `${source} AS MATERIALIZED (SELECT *, ROW_NUMBER() OVER () AS ${id} FROM ${quoteIdentifier(table)}),`
     : "";
@@ -104,7 +107,7 @@ function randomPointQuery(
     : `v.pt::${geoType}`;
   return `CREATE OR REPLACE TABLE ${quoteIdentifier(table)} AS
 WITH RECURSIVE ${input}
-base AS (
+${base} AS (
     SELECT
         ${id} AS rid,
         ${quoteIdentifier(column)} AS geom,
@@ -114,7 +117,7 @@ base AS (
         ST_YMax(${quoteIdentifier(column)}) - ST_YMin(${quoteIdentifier(column)}) AS ydiff
     FROM ${source}
 ),
-attempts(rid, geom, xmin, xdiff, ymin, ydiff, pt, n) AS (
+${attempts}(rid, geom, xmin, xdiff, ymin, ydiff, pt, n) AS (
     SELECT
         rid, geom, xmin, xdiff, ymin, ydiff,
         ST_Point(
@@ -122,7 +125,7 @@ attempts(rid, geom, xmin, xdiff, ymin, ydiff, pt, n) AS (
             ymin + CASE WHEN rid IS NOT NULL THEN random() END * ydiff
         ),
         1
-    FROM base
+    FROM ${base}
     WHERE 1 <= ${tries}
     UNION ALL
     SELECT
@@ -132,24 +135,24 @@ attempts(rid, geom, xmin, xdiff, ymin, ydiff, pt, n) AS (
             ymin + CASE WHEN (rid + n) IS NOT NULL THEN random() END * ydiff
         ),
         n + 1
-    FROM attempts
+    FROM ${attempts}
     WHERE NOT ST_Within(pt, geom) AND n < ${tries}
 ),
-valid_points AS (
+${validPoints} AS (
     SELECT rid, pt
-    FROM attempts
+    FROM ${attempts}
     WHERE ST_Within(pt, geom)
     QUALIFY ROW_NUMBER() OVER (PARTITION BY rid ORDER BY n) = 1
 ),
-generated AS (
+${generated} AS (
     SELECT
         b.rid,
         vp.pt,
         COUNT(*) FILTER (WHERE vp.pt IS NULL) OVER () AS failed_count
     FROM (SELECT ${id} AS rid FROM ${source}) b
-    LEFT JOIN valid_points vp ON b.rid = vp.rid
+    LEFT JOIN ${validPoints} vp ON b.rid = vp.rid
 )
 SELECT ${originalColumns}, ${failedExpression} AS ${quoteIdentifier(newColumn)}
 FROM ${source} t
-JOIN generated v ON t.${id} = v.rid;`;
+JOIN ${generated} v ON t.${id} = v.rid;`;
 }

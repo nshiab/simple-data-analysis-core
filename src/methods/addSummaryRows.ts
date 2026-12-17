@@ -1,4 +1,4 @@
-import freshColumnName from "../helpers/freshColumnName.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import assertColumnsExist from "../helpers/assertColumnsExist.ts";
 import getStatExpression, { allStats, type Stat } from "../helpers/getStatExpression.ts";
 import keepNumericalColumns from "../helpers/keepNumericalColumns.ts";
@@ -161,8 +161,8 @@ function addSummaryRowsSelect(
   }
 
   const selectedColumnSet = new Set(selectedColumns);
-  const kindColumn = freshColumnName(tableColumns, "_sda_stat_kind");
-  const orderColumn = freshColumnName(tableColumns, "_sda_stat_order");
+  const kindColumn = freshIdentifier(tableColumns, "_sda_stat_kind");
+  const orderColumn = freshIdentifier(tableColumns, "_sda_stat_order");
   const projectedColumns = tableColumns.map(quoteIdentifier).join(", ");
   const dataKind = position === "top" ? 1 : 0;
   const statKind = position === "top" ? 0 : 1;

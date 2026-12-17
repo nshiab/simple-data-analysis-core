@@ -269,6 +269,19 @@ for (const name of ["ranking_probe", "ranking$probe", "Ranking_Épreuve"]) {
   });
 }
 
+test("rejects a conflicting score name before creating an index", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1, text: "apple", score: 1 }]);
+    await expect(
+      table.bm25("apple", "id", "text", 3, { scoreColumn: "SCORE" }).run(),
+    ).rejects.toThrow('bm25() the column "SCORE" already exists');
+    expect(table.indexes).toStrictEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("ranks by relevance and preserves a user score column", async () => {
   const sdb = new SimpleDB();
   try {
@@ -278,10 +291,6 @@ test("ranks by relevance and preserves a user score column", async () => {
       { id: 3, text: "peach", score: 50 },
     ];
     const table = sdb.newTable().loadArray(rows);
-    await expect(
-      table.bm25("apple", "id", "text", 3, { scoreColumn: "SCORE" }).run(),
-    ).rejects.toThrow('bm25() the column "SCORE" already exists');
-    expect(table.indexes).toStrictEqual([]);
     const matches = await table
       .bm25("apple", "id", "text", 3, {
         outputTable: "matches",

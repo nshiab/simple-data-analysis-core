@@ -1,5 +1,5 @@
 import assertNewColumns from "../helpers/assertNewColumns.ts";
-import freshColumnName from "../helpers/freshColumnName.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import queryDB from "../helpers/queryDB.ts";
@@ -102,7 +102,7 @@ async function executeBm25(
     assertNewColumns(schema, [options.scoreColumn], "bm25()");
   }
   const score = quoteIdentifier(
-    options.scoreColumn ?? freshColumnName(Object.keys(schema), "score"),
+    options.scoreColumn ?? freshIdentifier(Object.keys(schema), "score"),
   );
 
   // The index creation runs directly (not with the sync createFtsIndex

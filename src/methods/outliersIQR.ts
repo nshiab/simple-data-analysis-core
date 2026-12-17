@@ -1,5 +1,5 @@
 import assertNewColumns from "../helpers/assertNewColumns.ts";
-import freshColumnName from "../helpers/freshColumnName.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import queueOp from "../helpers/queueOp.ts";
 import stringToArray from "../helpers/stringToArray.ts";
@@ -22,8 +22,8 @@ export default function outliersIQR(
     buildSelect: (input, schema) => {
       assertNewColumns(schema, [newColumn], "outliersIQR()");
       const names = Object.keys(schema);
-      const q1 = quoteIdentifier(freshColumnName(names, "_sda_q1"));
-      const q3 = quoteIdentifier(freshColumnName(names, "_sda_q3"));
+      const q1 = quoteIdentifier(freshIdentifier(names, "_sda_q1"));
+      const q3 = quoteIdentifier(freshIdentifier(names, "_sda_q3"));
       return outliersIQRSelect(input, column, newColumn, q1, q3, options);
     },
   });

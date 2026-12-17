@@ -1,4 +1,4 @@
-import freshColumnName from "../helpers/freshColumnName.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import assertColumnsExist from "../helpers/assertColumnsExist.ts";
 import getStatExpression, { type Stat } from "../helpers/getStatExpression.ts";
@@ -428,5 +428,5 @@ function temporaryColumn(
   base: string,
   reserved: string[] = [],
 ): string {
-  return freshColumnName([...Object.keys(schema), ...reserved], base);
+  return freshIdentifier([...Object.keys(schema), ...reserved], base);
 }

@@ -1,4 +1,4 @@
-import freshColumnName from "../helpers/freshColumnName.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -20,7 +20,7 @@ export default function repeatRows(
         assertNewColumns(schema, [options.index], "repeatRows()");
       }
       const index = quoteIdentifier(
-        options.index ?? freshColumnName(Object.keys(schema), "_index"),
+        options.index ?? freshIdentifier(Object.keys(schema), "_index"),
       );
       const expanded = `SELECT *, UNNEST(range(CAST(${quoteIdentifier(column)} AS BIGINT))) AS ${index} FROM ${input}`;
       return options.index === undefined
