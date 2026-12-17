@@ -8,7 +8,7 @@
 
 > **wider**(`namesFrom`, `valuesFrom`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:2535
+Defined in: [src/class/SimpleTable.ts:2536](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2536)
 
 Restructures this table by unstacking (pivoting) values, transforming data from a long format to a wide format.
 
@@ -33,7 +33,8 @@ Pivoting `Year` creates one column per year with the associated employee counts:
 Each combination of the pivot value and the remaining grouping columns
 must identify at most one row. If several rows map to the same output
 cell, pass `options.stat` to combine them or remove the duplicate rows.
-A `NULL` pivot value does not create a column.
+A `NULL` pivot value does not create a column. Headers must be distinct
+from one another and the remaining grouping columns, ignoring ASCII case.
 
 ## Parameters
 

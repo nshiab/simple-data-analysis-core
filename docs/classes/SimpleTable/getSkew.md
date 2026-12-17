@@ -8,7 +8,7 @@
 
 > **getSkew**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: src/class/SimpleTable.ts:7857
+Defined in: [src/class/SimpleTable.ts:7872](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7872)
 
 Returns the skewness of values from a specific numeric column.
 

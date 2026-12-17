@@ -8,7 +8,7 @@
 
 > **getMedian**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: src/class/SimpleTable.ts:7800
+Defined in: [src/class/SimpleTable.ts:7815](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7815)
 
 Returns the median value from a specific numeric column.
 

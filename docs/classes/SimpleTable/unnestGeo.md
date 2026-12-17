@@ -8,9 +8,10 @@
 
 > **unnestGeo**(`column?`): `this`
 
-Defined in: src/class/SimpleTable.ts:9175
+Defined in: [src/class/SimpleTable.ts:9204](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9204)
 
 Unnests geometries recursively, transforming multi-part geometries (e.g., MultiPolygon) into individual single-part geometries (e.g., Polygon).
+The parts keep the original geometry column name. Each part retains the other values from its row.
 
 ## Parameters
 

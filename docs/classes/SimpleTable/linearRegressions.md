@@ -8,11 +8,13 @@
 
 > **linearRegressions**(`options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:7074
+Defined in: [src/class/SimpleTable.ts:7089](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7089)
 
 Performs linear regression analysis. The results include the slope, the y-intercept, and the R-squared value.
 If no `x` and `y` columns are specified, the method computes linear regression analysis for all numeric column permutations.
-Note that linear regression analysis is asymmetrical: the linear regression of `x` over `y` is not the same as `y` over `x`.
+Reversing `x` and `y` changes which variable the regression predicts.
+Grouping columns must be distinct from one another and from `x`, `y`,
+`slope`, `yIntercept` and `r2`.
 
 ## Parameters
 

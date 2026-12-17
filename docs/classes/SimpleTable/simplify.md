@@ -8,7 +8,7 @@
 
 > **simplify**(`tolerance`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:9035
+Defined in: [src/class/SimpleTable.ts:9061](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9061)
 
 Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
 

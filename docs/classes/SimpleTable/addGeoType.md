@@ -8,7 +8,7 @@
 
 > **addGeoType**(`newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:8504
+Defined in: [src/class/SimpleTable.ts:8519](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L8519)
 
 Adds a column with the geometry type (e.g., `"POINT"`, `"LINESTRING"`, `"POLYGON"`) for each geometry.
 

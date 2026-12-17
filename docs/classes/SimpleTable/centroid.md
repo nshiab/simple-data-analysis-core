@@ -8,7 +8,7 @@
 
 > **centroid**(`newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:9061
+Defined in: [src/class/SimpleTable.ts:9087](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9087)
 
 Computes the centroid of geometries.
 The values are returned in the SRS unit of the input geometries.
@@ -19,7 +19,7 @@ The values are returned in the SRS unit of the input geometries.
 
 `string`
 
-The name of the new column where the computed centroid geometries will be stored.
+An unused column name for the computed centroid geometries.
 
 ### options?
 

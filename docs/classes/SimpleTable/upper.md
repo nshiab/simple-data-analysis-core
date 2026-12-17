@@ -8,7 +8,7 @@
 
 > **upper**(`columns`): `this`
 
-Defined in: src/class/SimpleTable.ts:5322
+Defined in: [src/class/SimpleTable.ts:5326](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5326)
 
 Converts string values in the specified columns to uppercase.
 

@@ -8,7 +8,7 @@
 
 > **longer**(`columns`, `namesTo`, `valuesTo`): `this`
 
-Defined in: src/class/SimpleTable.ts:2486
+Defined in: [src/class/SimpleTable.ts:2486](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2486)
 
 Restructures this table by stacking (unpivoting) columns. This is useful for tidying up data from a wide format to a long format.
 
@@ -20,6 +20,20 @@ For example, given a table showing employee counts per department per year:
 | Sales      | 52   | 75   | 98   |
 
 We can restructure it by putting all year columns into a new column named `Year` and their corresponding employee counts into a new column named `Employees`.
+
+The table will then look like this:
+
+| Department | Year | Employees |
+| :--------- | :--- | :-------- |
+| Accounting | 2021 | 10        |
+| Accounting | 2022 | 9         |
+| Accounting | 2023 | 15        |
+| Sales      | 2021 | 52        |
+| Sales      | 2022 | 75        |
+| Sales      | 2023 | 98        |
+
+Choose two distinct new names, including when stacking columns that
+will disappear from the result.
 
 ## Parameters
 
@@ -53,14 +67,3 @@ The table, so methods can be chained.
 // Restructure the table by stacking year columns into 'year' and 'employees'
 await table.longer(["2021", "2022", "2023"], "year", "employees").log();
 ```
-
-The table will then look like this:
-
-| Department | Year | Employees |
-| :--------- | :--- | :-------- |
-| Accounting | 2021 | 10        |
-| Accounting | 2022 | 9         |
-| Accounting | 2023 | 15        |
-| Sales      | 2021 | 52        |
-| Sales      | 2022 | 75        |
-| Sales      | 2023 | 98        |

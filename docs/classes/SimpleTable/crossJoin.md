@@ -8,10 +8,11 @@
 
 > **crossJoin**(`rightTable`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:5025
+Defined in: [src/class/SimpleTable.ts:5027](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5027)
 
 Performs a cross join operation with another table. A cross join returns the Cartesian product of the rows from both tables, meaning all possible pairs of rows will be in the resulting table.
 This means that if the left table has `n` rows and the right table has `m` rows, the result will have `n * m` rows.
+Rename or remove shared column names before joining. DuckDB ignores ASCII case in column names.
 
 ## Parameters
 

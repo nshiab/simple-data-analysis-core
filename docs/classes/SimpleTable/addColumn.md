@@ -8,7 +8,7 @@
 
 > **addColumn**(`newColumn`, `type`, `definition`): `this`
 
-Defined in: src/class/SimpleTable.ts:2827
+Defined in: [src/class/SimpleTable.ts:2828](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2828)
 
 Adds a column by evaluating `definition` for each row and casting the result to `type`.
 
@@ -44,7 +44,7 @@ Use `await table.getTypes()` to retrieve the column types or
 
 `string`
 
-The name of the new column to be added.
+An unused name for the new column.
 
 ### type
 

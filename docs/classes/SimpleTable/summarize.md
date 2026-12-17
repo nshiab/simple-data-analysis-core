@@ -8,7 +8,7 @@
 
 > **summarize**(`options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:6710
+Defined in: [src/class/SimpleTable.ts:6722](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L6722)
 
 Creates a summary table from selected columns, optionally grouped by other columns.
 This method allows you to aggregate data, calculate statistics (e.g., count,
@@ -16,8 +16,11 @@ mean, sum), and group results by categorical columns.
 
 Use `columns: "all"` to summarize every column except the columns in `by`.
 
+Statistic names must be unique and distinct from the grouping columns
+and the `column` label added when summarizing multiple columns. Use an
+object in `stats` to choose different names.
 With `keepRows: true`, every original row is retained and the statistics
-are added as new columns.
+are added as new columns, so their names must be absent from the input.
 
 ## Parameters
 

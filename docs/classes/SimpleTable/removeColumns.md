@@ -8,7 +8,7 @@
 
 > **removeColumns**(`columns`): `this`
 
-Defined in: src/class/SimpleTable.ts:2722
+Defined in: [src/class/SimpleTable.ts:2723](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L2723)
 
 Removes one or more columns from this table.
 

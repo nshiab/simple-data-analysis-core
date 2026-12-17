@@ -8,7 +8,7 @@
 
 > **getMean**(`column`, `options?`): `Promise`\<`number`\>
 
-Defined in: src/class/SimpleTable.ts:7769
+Defined in: [src/class/SimpleTable.ts:7784](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7784)
 
 Returns the mean (average) value from a specific numeric column.
 

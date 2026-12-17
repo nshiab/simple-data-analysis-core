@@ -8,7 +8,7 @@
 
 > **repeatRows**(`column`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:5988
+Defined in: [src/class/SimpleTable.ts:5997](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5997)
 
 Repeats rows based on the values in a column.
 

@@ -8,7 +8,7 @@
 
 > **paths**(`sourceColumn`, `targetColumn`, `edgeId`, `start`, `end`, `options?`): [`SimpleTable`](../SimpleTable.md)
 
-Defined in: src/class/SimpleTable.ts:4549
+Defined in: [src/class/SimpleTable.ts:4550](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L4550)
 
 Finds all routes between two different nodes. A route cannot visit the
 same node twice, to avoid loops. Different routes can still share the

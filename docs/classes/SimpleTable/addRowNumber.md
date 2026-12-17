@@ -8,7 +8,7 @@
 
 > **addRowNumber**(`newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:4993
+Defined in: [src/class/SimpleTable.ts:4994](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L4994)
 
 Adds a new column to the table containing the row number, starting at 0 (like an index).
 
@@ -18,7 +18,7 @@ Adds a new column to the table containing the row number, starting at 0 (like an
 
 `string`
 
-The name of the new column that will store the row number.
+An unused name for the row number column.
 
 ### options?
 

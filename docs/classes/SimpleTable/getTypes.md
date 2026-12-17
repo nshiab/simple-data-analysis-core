@@ -8,7 +8,7 @@
 
 > **getTypes**(): `Promise`\<\{\[`key`: `string`\]: `string`; \}\>
 
-Defined in: src/class/SimpleTable.ts:7651
+Defined in: [src/class/SimpleTable.ts:7666](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L7666)
 
 Returns the data types of all columns in the table.
 

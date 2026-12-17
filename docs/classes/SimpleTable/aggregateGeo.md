@@ -8,9 +8,10 @@
 
 > **aggregateGeo**(`method`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:9240
+Defined in: [src/class/SimpleTable.ts:9271](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L9271)
 
 Aggregates geometries in a specified column based on a chosen aggregation method.
+Each grouping column must be distinct from the other grouping columns and from the geometry column.
 
 ## Parameters
 

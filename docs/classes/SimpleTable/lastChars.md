@@ -8,7 +8,7 @@
 
 > **lastChars**(`column`, `count`): `this`
 
-Defined in: src/class/SimpleTable.ts:5528
+Defined in: [src/class/SimpleTable.ts:5536](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5536)
 
 Extracts a specific number of characters from the end (right side) of string values in the specified column.
 

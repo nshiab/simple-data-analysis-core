@@ -8,7 +8,7 @@
 
 > **unnest**(`column`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:5948
+Defined in: [src/class/SimpleTable.ts:5957](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5957)
 
 Expands delimited text, DuckDB lists and fixed-size arrays, and JSON arrays
 and objects into rows.
@@ -18,6 +18,8 @@ replaces the original string in its own row.
 For lists and arrays, each element replaces the original value in its own row.
 For JSON objects, each top-level property produces a row with a string key and a
 JSON value. The key and value columns replace the original object column.
+Key, value and index names must be distinct from each other and all input
+columns, including the column being expanded.
 Other columns are copied onto each output row. An empty or null list, array,
 or object produces zero rows by default.
 

@@ -8,7 +8,7 @@
 
 > **concatenate**(`columns`, `newColumn`, `options?`): `this`
 
-Defined in: src/class/SimpleTable.ts:5591
+Defined in: [src/class/SimpleTable.ts:5599](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.35/src/class/SimpleTable.ts#L5599)
 
 Concatenates values from specified columns into a new column.
 
