@@ -1,4 +1,4 @@
-import updateVssIndexes from "../helpers/updateVssIndexes.ts";
+import updateIndexes from "../helpers/updateIndexes.ts";
 import ensureSpatial from "../helpers/ensureSpatial.ts";
 import prepareGeometry from "../helpers/prepareGeometry.ts";
 import geometryFromJSON from "../helpers/geometryFromJSON.ts";
@@ -286,7 +286,7 @@ ALTER TABLE ${prefix}.${quoteIdentifier(accumulator)} RENAME TO ${quoteIdentifie
         simpleTable.name,
       )};`,
     );
-    updateVssIndexes(simpleTable, { keep: retainedColumns });
+    if (simpleTable.indexes.length) await updateIndexes(simpleTable, [{ keep: retainedColumns }]);
   } finally {
     await simpleTable.sdb.customQuery(
       `DROP TABLE IF EXISTS ${quoteIdentifier(accumulator)};

@@ -38,7 +38,7 @@ export default function unnest(
   const { separator } = options;
   queueOp(simpleTable, {
     kind: "fusable",
-    vssColumns: { remove: column },
+    columnChanges: { remove: column },
     method: "unnest()",
     parameters,
     needsSchema: true,

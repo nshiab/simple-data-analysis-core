@@ -35,7 +35,7 @@ export default function loadArray(
 
   queueOp(simpleTable, {
     kind: "barrier",
-    vssColumns: "clear",
+    columnChanges: "clear",
     method: "loadArray()",
     parameters: { rows: `${rows.length} rows` },
     execute: () => executePreparedArray(simpleTable, prepared),

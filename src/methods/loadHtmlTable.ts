@@ -34,7 +34,7 @@ export default function loadHtmlTable(
   const parameters = { url: pageUrl.href, index, id, columns: columns?.slice() };
   queueOp(table, {
     kind: "barrier",
-    vssColumns: "clear",
+    columnChanges: "clear",
     method,
     parameters,
     execute: async () => {

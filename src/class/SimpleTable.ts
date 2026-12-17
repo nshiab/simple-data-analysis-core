@@ -1015,11 +1015,11 @@ export default class SimpleTable extends Simple {
   /**
    * Creates a full-text search (FTS) index on a specified text column using DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
    *
-   * If an FTS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-   * The index definition is recorded in {@link indexes}. The {@link bm25}
-   * method requires an FTS index and creates one automatically when needed.
-   * DuckDB FTS indexes do not update automatically when the table changes; use
-   * `overwrite: true` to rebuild the index after modifying the table.
+   * This method reuses an existing index. The {@link indexes} entry tracks
+   * renames of the ID and text columns. Removing or converting either column
+   * drops the index. {@link bm25} creates a new index on demand.
+   * After editing indexed values or changing which rows the table contains,
+   * use `overwrite: true` to rebuild the index.
    *
    * @example
    * ```ts
@@ -1355,9 +1355,9 @@ export default class SimpleTable extends Simple {
    *
    * This method creates the required index with DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
    * It reuses the table's existing FTS index unless `overwriteIndex` is `true`.
-   * DuckDB FTS indexes do not update automatically when the source table
-   * changes; use `overwriteIndex: true` to rebuild the index after modifying
-   * the table.
+   * After editing indexed values or changing which rows the table contains,
+   * use `overwriteIndex: true` to rebuild the index. See {@link createFtsIndex}
+   * for how column changes affect the index.
    *
    * @example
    * ```ts

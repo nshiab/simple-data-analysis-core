@@ -1,4 +1,3 @@
-import foldIdentifier from "../helpers/foldIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import parseType from "../helpers/parseTypes.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -39,10 +38,7 @@ export default function convert(
   queueOp(simpleTable, {
     kind: "fusable",
     method: "convert()",
-    vssColumns: (column) => {
-      const name = Object.keys(types).find((key) => foldIdentifier(key) === foldIdentifier(column));
-      return name === undefined || /^FLOAT\[\d+\]$/i.test(types[name]) ? column : undefined;
-    },
+    columnChanges: { convert: types },
     parameters: { types, options },
     needsSchema: true,
     needsSpatial: Object.values(types).some((type) => type.toLowerCase().startsWith("geometry")),

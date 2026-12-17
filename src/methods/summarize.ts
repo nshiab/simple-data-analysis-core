@@ -82,7 +82,7 @@ export default function summarize(
 
   queueOp(simpleTable, {
     kind: "fusable",
-    vssColumns: options.keepRows ? undefined : { keep: options.by ?? [] },
+    columnChanges: options.keepRows ? undefined : { keep: options.by ?? [] },
     method: "summarize()",
     parameters: { options },
     needsSchema: true,

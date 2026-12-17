@@ -94,7 +94,7 @@ function queueOpenStreetMapFileLoad(
   const parameters = { file, options };
   queueOp(table, {
     kind: "barrier",
-    vssColumns: "clear",
+    columnChanges: "clear",
     method: "loadOpenStreetMap()",
     parameters,
     execute: () =>
@@ -207,7 +207,7 @@ function queueOverpassLoad(
 
   queueOp(table, {
     kind: "barrier",
-    vssColumns: "clear",
+    columnChanges: "clear",
     method: "loadOpenStreetMap()",
     parameters,
     execute: () => executeOverpassLoad(table, options, endpoint, query, parameters),

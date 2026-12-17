@@ -53,7 +53,7 @@ export default function nest(
 
   queueOp(simpleTable, {
     kind: "fusable",
-    vssColumns: { keep: categories },
+    columnChanges: { keep: categories },
     method: "nest()",
     parameters: { column, by: categories },
     needsSchema: false,

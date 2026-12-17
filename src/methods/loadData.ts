@@ -47,7 +47,7 @@ export default function loadData(
 
   queueOp(simpleTable, {
     kind: "source",
-    vssColumns: "clear",
+    columnChanges: "clear",
     method: "loadData()",
     parameters: { files, options },
     rawSQL: options.conditions === undefined ? undefined : [options.conditions],

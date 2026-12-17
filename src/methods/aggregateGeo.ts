@@ -53,7 +53,7 @@ export default function aggregateGeo(
 
   queueOp(simpleTable, {
     kind: "fusable",
-    vssColumns: { keep: options.by ?? [] },
+    columnChanges: { keep: options.by ?? [] },
     method: "aggregateGeo()",
     parameters: { method, options },
     needsSchema: true,

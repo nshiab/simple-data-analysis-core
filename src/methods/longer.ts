@@ -12,7 +12,7 @@ export default function longer(
   columns = [...columns];
   queueOp(simpleTable, {
     kind: "fusable",
-    vssColumns: { remove: columns },
+    columnChanges: { remove: columns },
     method: "longer()",
     parameters: { columns, namesTo, valuesTo },
     needsSchema: true,

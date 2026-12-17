@@ -2011,3 +2011,48 @@ for (const change of ["remove", "replace", "rename", "retain"]) {
     }
   });
 }
+
+for (const change of ["rename", "remove"]) {
+  test(`cache restores mixed indexes after an FTS column change (${change})`, async () => {
+    let runs = 0;
+    const compute = (table: SimpleTable) => {
+      runs++;
+      table
+        .loadArray(
+          [
+            { id: 1, title: "zebra", vector: [1, 2] },
+            { id: 2, title: "tree", vector: [3, 4] },
+          ],
+          { columnTypes: { vector: "FLOAT[2]" } },
+        )
+        .createFtsIndex("id", "title")
+        .createVssIndex("vector");
+      if (change === "rename")
+        table.renameColumns({ id: "key", title: "body", vector: "embedding" });
+      else table.selectColumns(["id", "vector"]);
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const sdb = new SimpleDB();
+      try {
+        const table = sdb.newTable(`cachedMixed_${change}`);
+        await table.cache(compute);
+        expect(runs).toBe(1);
+        if (change === "rename") {
+          expect(table.indexes).toMatchObject([
+            { kind: "fts", idColumn: "key", textColumn: "body" },
+            { kind: "vss", column: "embedding" },
+          ]);
+          expect(
+            await table
+              .bm25("zebra", "key", "body", 1, { outputTable: "results" })
+              .getValues("key"),
+          ).toStrictEqual([1]);
+        } else {
+          expect(table.indexes).toMatchObject([{ kind: "vss", column: "vector" }]);
+        }
+      } finally {
+        await sdb.close();
+      }
+    }
+  });
+}

@@ -59,7 +59,7 @@ export default function linearRegressions(
 
   queueOp(simpleTable, {
     kind: "fusable",
-    vssColumns: { keep: options.by ?? [] },
+    columnChanges: { keep: options.by ?? [] },
     method: "linearRegressions()",
     parameters: { options },
     needsSchema: true,
