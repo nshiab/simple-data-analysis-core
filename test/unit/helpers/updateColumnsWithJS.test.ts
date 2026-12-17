@@ -314,7 +314,27 @@ test("column generation writes typed null batches and reordered numeric column n
   }
 });
 
-test("uses DuckDB ASCII folding for generated and existing names", async () => {
+test("reports both conflicting output names before generating rows", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1 }]);
+    let calls = 0;
+    await assertRejects(
+      () =>
+        updateColumnsWithJS(table, ["id"], ["Score", "SCORE"], async () => {
+          calls++;
+          return [];
+        }),
+      Error,
+      'updateColumnsWithJS() output columns "Score" and "SCORE" refer to the same column',
+    );
+    expect(calls).toBe(0);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("updates an existing column across case changes while keeping Ä and ä distinct", async () => {
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable().loadArray([{ id: 1, Ä: 10, value: 0 }]);

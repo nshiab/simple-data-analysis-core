@@ -1,4 +1,5 @@
 import type SimpleTable from "../class/SimpleTable.ts";
+import assertNewColumns from "./assertNewColumns.ts";
 import foldIdentifier from "./foldIdentifier.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
 import readMutationRows from "./readMutationRows.ts";
@@ -72,9 +73,7 @@ export default async function updateColumnsWithJS(
   if (inputColumns.length === 0 || outputColumns.length === 0) {
     throw new Error("Input and output columns must not be empty.");
   }
-  if (new Set(outputColumns.map(foldIdentifier)).size !== outputColumns.length) {
-    throw new Error("Output columns must be unique.");
-  }
+  assertNewColumns({}, outputColumns, "updateColumnsWithJS()");
   const types = await table.getTypes();
   for (const [name, type] of Object.entries(types)) {
     if (
