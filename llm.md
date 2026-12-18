@@ -12750,15 +12750,15 @@ The table, so methods can be chained.
 ###### Examples
 
 ```ts
-// Split 'fullName' by comma and spread into 'lastName' and 'firstName'
+// Split 'fullName' on a comma followed by a space and spread into 'lastName' and 'firstName'
 // e.g., "Shiab, Nael" -> lastName: "Shiab", firstName: "Nael"
-await table.splitSpread("fullName", ",", ["lastName", "firstName"]).log();
+await table.splitSpread("fullName", ", ", ["lastName", "firstName"]).log();
 ```
 
 ```ts
-// Split 'address' by comma and spread into three columns
+// Split 'address' on a comma followed by a space and spread into three columns
 // e.g., "123 Main St, Anytown, USA" -> street: "123 Main St", city: "Anytown", country: "USA"
-await table.splitSpread("address", ",", ["street", "city", "country"]).log();
+await table.splitSpread("address", ", ", ["street", "city", "country"]).log();
 ```
 
 ```ts
