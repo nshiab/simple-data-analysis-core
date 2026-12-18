@@ -340,13 +340,19 @@ async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void
   const usedNames = new Set(
     getRegisteredTables(table.sdb).map((input) => foldIdentifier(input.name)),
   );
+  const reserveNames = (sql: string) => {
+    // Quoted names match too. A match in a literal or comment only skips a number.
+    for (const [name] of sql.matchAll(/\bs[1-9]\d*\b/gi)) usedNames.add(foldIdentifier(name));
+  };
   for (const op of ops) {
-    for (const sql of op.rawSQL ?? []) {
-      // Quoted names match too. A match in a literal or comment only skips a number.
-      for (const [name] of sql.matchAll(/\bs[1-9]\d*\b/gi)) usedNames.add(foldIdentifier(name));
-    }
+    for (const sql of op.rawSQL ?? []) reserveNames(sql);
   }
   let aliasIndex = 1;
+  const nextAlias = (conflicts?: string) => {
+    if (conflicts) reserveNames(conflicts);
+    while (usedNames.has(`s${aliasIndex}`)) aliasIndex++;
+    return `s${aliasIndex++}`;
+  };
 
   // Normalize each fragment once using the database syntax before composition.
   const ctes: CompiledCte[] = [];
@@ -360,9 +366,7 @@ async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void
     const op = ops[i];
     let compiled: CompiledOp;
     try {
-      while (usedNames.has(`s${aliasIndex}`)) aliasIndex++;
-      const alias = `s${aliasIndex++}`;
-      compiled = await compileOp(table, op, ctes, schema, spatialRequested, alias);
+      compiled = await compileOp(table, op, ctes, schema, spatialRequested, nextAlias);
     } catch (error) {
       // Flush-time validation (or a broken earlier fragment surfacing at
       // DESCRIBE) fails the chain at this operation. The steps before it
@@ -398,12 +402,13 @@ async function compileOp(
   ctes: CompiledCte[],
   schema: TableSchema | null,
   spatialRequested = false,
-  alias = "", // Stepwise execution does not emit a CTE.
+  nextAlias?: (conflicts?: string) => string,
 ): Promise<CompiledOp> {
   if (op.needsSpatial) {
     await ensureSpatial(table);
   }
 
+  const alias = nextAlias?.() ?? ""; // Stepwise execution does not emit a CTE.
   if (op.kind === "source") {
     return {
       cte: {
@@ -415,8 +420,8 @@ async function compileOp(
     };
   }
 
-  const input =
-    ctes.length === 0 ? quoteIdentifier(table.name) : quoteIdentifier(ctes[ctes.length - 1].alias);
+  const previous = ctes.at(-1);
+  const input = quoteIdentifier(previous?.alias ?? table.name);
   const inputSchema =
     op.needsSchema && schema === null ? await describeChain(table, ctes, spatialRequested) : schema;
   const buildSchema = inputSchema ?? {};
@@ -428,7 +433,19 @@ async function compileOp(
         : op.preservesSchema === true
           ? inputSchema
           : null;
-  const select = op.buildSelect(input, buildSchema);
+  let select = op.buildSelect(input, buildSchema);
+  // A generated column reference can also bind to the entire input row if
+  // the column is missing. Only this SELECT consumes the previous CTE, so
+  // we can rename it here before another fragment uses the compiled SQL.
+  if (
+    previous &&
+    nextAlias &&
+    typeof select === "string" &&
+    (select.includes(input.toUpperCase()) || select.indexOf(input) !== select.lastIndexOf(input))
+  ) {
+    previous.alias = nextAlias(select);
+    select = op.buildSelect(quoteIdentifier(previous.alias), buildSchema);
+  }
   if (typeof select !== "string") {
     return { ...select, alias, values: resolveValues(op, buildSchema), schema: outputSchema };
   }

@@ -396,3 +396,30 @@ test("a later computed column can read a quoted struct through a fused projectio
     await sdb.close();
   }
 });
+
+test("concatenate cannot bind a missing column to the preceding split's alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ txt: "1,b" }]);
+    await expect(
+      table
+        .splitSpread("txt", ",", ["x", "b"], { strict: false })
+        .concatenate(["s1", "b"], "joined")
+        .run(),
+    ).rejects.toThrow('Referenced column "s1" not found');
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("keepValues cannot bind a missing column to a differently cased split alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ txt: "1,b" }]);
+    await expect(
+      table.splitSpread("txt", ",", ["x", "b"], { strict: false }).keepValues({ S1: null }).run(),
+    ).rejects.toThrow('Referenced column "S1" not found');
+  } finally {
+    await sdb.close();
+  }
+});
