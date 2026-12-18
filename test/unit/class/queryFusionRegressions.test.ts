@@ -361,3 +361,38 @@ test("escaped quoted self-references read the preceding chain result", async () 
     await sdb.close();
   }
 });
+
+test("generated aliases do not hide struct fields in a filter after a split", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "CREATE TABLE input AS SELECT struct_pack(x := 1) AS s1, struct_pack(x := 2) AS s2, '3,b' AS txt",
+    );
+    const table = await sdb.getTable("input");
+    const rows = await table
+      .splitSpread("txt", ",", ["x", "b"], { strict: false })
+      .filter('s1.x = 1 AND "S2".x = 2')
+      .selectColumns("x")
+      .getData();
+    expect(rows).toStrictEqual([{ x: "3" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a later computed column can read a quoted struct through a fused projection", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("CREATE TABLE input AS SELECT struct_pack(x := 1) AS s2, 2 AS x");
+    const table = await sdb.getTable("input");
+    const rows = await table
+      .filter("x > 0")
+      .selectColumns(["s2", "x"])
+      .addColumn("nested", "integer", '"S2".x')
+      .selectColumns("nested")
+      .getData();
+    expect(rows).toStrictEqual([{ nested: 1 }]);
+  } finally {
+    await sdb.close();
+  }
+});

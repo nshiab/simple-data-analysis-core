@@ -14,6 +14,7 @@ import cleanSQL from "./cleanSQL.ts";
 import referencedTables from "./referencedTables.ts";
 import ensureSpatial from "./ensureSpatial.ts";
 import extractTypes from "./extractTypes.ts";
+import foldIdentifier from "./foldIdentifier.ts";
 import mergeOptions from "./mergeOptions.ts";
 import queryDB from "./queryDB.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
@@ -333,6 +334,20 @@ async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void
     return;
   }
 
+  // DuckDB resolves s1.x against a relation named s1 before a STRUCT column
+  // with that name. Reserve aliases across the whole chain before compiling
+  // its first step, including names used in later SQL fragments.
+  const usedNames = new Set(
+    getRegisteredTables(table.sdb).map((input) => foldIdentifier(input.name)),
+  );
+  for (const op of ops) {
+    for (const sql of op.rawSQL ?? []) {
+      // Quoted names match too. A match in a literal or comment only skips a number.
+      for (const [name] of sql.matchAll(/\bs[1-9]\d*\b/gi)) usedNames.add(foldIdentifier(name));
+    }
+  }
+  let aliasIndex = 1;
+
   // Normalize each fragment once using the database syntax before composition.
   const ctes: CompiledCte[] = [];
   // The schema of the next fragment's input, reused while operations declare
@@ -345,7 +360,9 @@ async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void
     const op = ops[i];
     let compiled: CompiledOp;
     try {
-      compiled = await compileOp(table, op, ctes, schema, spatialRequested);
+      while (usedNames.has(`s${aliasIndex}`)) aliasIndex++;
+      const alias = `s${aliasIndex++}`;
+      compiled = await compileOp(table, op, ctes, schema, spatialRequested, alias);
     } catch (error) {
       // Flush-time validation (or a broken earlier fragment surfacing at
       // DESCRIBE) fails the chain at this operation. The steps before it
@@ -381,20 +398,12 @@ async function compileOp(
   ctes: CompiledCte[],
   schema: TableSchema | null,
   spatialRequested = false,
+  alias = "", // Stepwise execution does not emit a CTE.
 ): Promise<CompiledOp> {
   if (op.needsSpatial) {
     await ensureSpatial(table);
   }
 
-  // Source relations can read tables named s1, s2, etc. A generated CTE must
-  // not shadow those physical inputs, including in later chain fragments.
-  const usedNames = new Set([
-    ...getRegisteredTables(table.sdb).map((input) => input.name.toLowerCase()),
-    ...ctes.map((cte) => cte.alias),
-  ]);
-  let aliasIndex = ctes.length + 1;
-  while (usedNames.has(`s${aliasIndex}`)) aliasIndex++;
-  const alias = `s${aliasIndex}`;
   if (op.kind === "source") {
     return {
       cte: {
