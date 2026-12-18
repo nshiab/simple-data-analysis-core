@@ -361,3 +361,93 @@ test("escaped quoted self-references read the preceding chain result", async () 
     await sdb.close();
   }
 });
+
+test("generated aliases do not hide struct fields in a filter after a split", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      "CREATE TABLE input AS SELECT struct_pack(x := 1) AS s1, struct_pack(x := 2) AS s2, '3,b' AS txt",
+    );
+    const table = await sdb.getTable("input");
+    const rows = await table
+      .splitSpread("txt", ",", ["x", "b"], { strict: false })
+      .filter('s1.x = 1 AND "S2".x = 2')
+      .selectColumns("x")
+      .getData();
+    expect(rows).toStrictEqual([{ x: "3" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("a later computed column can read a quoted struct through a fused projection", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("CREATE TABLE input AS SELECT struct_pack(x := 1) AS s2, 2 AS x");
+    const table = await sdb.getTable("input");
+    const rows = await table
+      .filter("x > 0")
+      .selectColumns(["s2", "x"])
+      .addColumn("nested", "integer", '"S2".x')
+      .selectColumns("nested")
+      .getData();
+    expect(rows).toStrictEqual([{ nested: 1 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("concatenate cannot bind a missing column to the preceding split's alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ txt: "1,b" }]);
+    await expect(
+      table
+        .splitSpread("txt", ",", ["x", "b"], { strict: false })
+        .concatenate(["s1", "b"], "joined")
+        .run(),
+    ).rejects.toThrow('Referenced column "s1" not found');
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("keepValues cannot bind a missing column to a differently cased split alias", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ txt: "1,b" }]);
+    await expect(
+      table.splitSpread("txt", ",", ["x", "b"], { strict: false }).keepValues({ S1: null }).run(),
+    ).rejects.toThrow('Referenced column "S1" not found');
+  } finally {
+    await sdb.close();
+  }
+});
+
+test.each(["query('SELECT 1')", "query('FROM other')", "query_table('other')"])(
+  "a filter using %s keeps an unrelated CSV projection in the scan",
+  async (source) => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb
+        .newTable("other")
+        .loadArray([{ v: 42 }])
+        .run();
+      const rows = await sdb
+        .newTable("items")
+        .loadData("test/data/files/data.csv", { columnTypes: { key2: "INTEGER" } })
+        .filter(`EXISTS (SELECT 1 FROM ${source})`)
+        .selectColumns("key1")
+        .getData();
+
+      expect(rows).toStrictEqual([
+        { key1: "1" },
+        { key1: "3" },
+        { key1: "8" },
+        { key1: "brioche" },
+      ]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);
