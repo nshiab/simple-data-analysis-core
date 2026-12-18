@@ -594,6 +594,19 @@ export default class SimpleTable extends Simple {
    *   })
    *   .log();
    * ```
+   *
+   * @example
+   * ```ts
+   * // Skip four title rows and keep reading past blank rows in the report.
+   * await table
+   *   .loadData("./report.xlsx", {
+   *     sheet: "Orders",
+   *     range: "A5:R5000",
+   *     stopAtEmpty: false,
+   *     emptyAsVarchar: true,
+   *   })
+   *   .log();
+   * ```
    * @param files - The path(s) or URL(s) of the file(s) containing the data to be loaded.
    * @param options - An optional object with configuration options:
    * @param options.fileType - The type of file to load ("csv", "dsv", "json", "parquet", "excel"). Defaults to being inferred from the file extension.
@@ -604,8 +617,8 @@ export default class SimpleTable extends Simple {
    * @param options.unifyColumns - A boolean indicating whether to unify columns across multiple files when their structures differ. Missing columns will be filled with `NULL` values. Defaults to `false`.
    * @param options.columnTypes - Maps column names to their expected data types. Excel ignores this option. Use `loadGeoData()` for geometry types.
    * @param options.columns - An array of column names to load. A nonempty array keeps only the listed columns, which can reduce memory usage and improve load times. Combining a nonempty list with Excel files throws an error. If an invalid column name is provided, DuckDB will throw its native error. An empty array behaves the same as omitting the option (loads all columns).
-   * @param options.header - A boolean indicating whether the file has a header row. Applicable to CSV files. Defaults to `true`.
-   * @param options.allText - A boolean indicating whether all columns should be treated as text. Applicable to CSV files. Defaults to `false`.
+   * @param options.header - Use the first row of the file or selected range as column names. Applies to CSV, DSV, and Excel files. Defaults to `true`.
+   * @param options.allText - Read all columns as text. Applies to CSV, DSV, and Excel files. Defaults to `false`.
    * @param options.delim - The delimiter used in the file. Applicable to CSV and DSV files. By default, the delimiter is inferred.
    * @param options.skip - The number of lines to skip at the beginning of the file. Applicable to CSV files. Defaults to `0`.
    * @param options.nullPadding - If `true`, when a row has fewer columns than expected, the remaining columns on the right will be padded with `NULL` values. Defaults to `false`.
@@ -616,6 +629,9 @@ export default class SimpleTable extends Simple {
    * @param options.jsonFormat - The format of JSON files ("unstructured", "newlineDelimited", "array"). By default, the format is inferred.
    * @param options.records - A boolean indicating whether each line in a newline-delimited JSON file represents a record. Applicable to JSON files. By default, it's inferred.
    * @param options.sheet - A string indicating a specific sheet to import from an Excel file. By default, the first sheet is imported.
+   * @param options.range - The Excel cells to read in A1 notation, such as `"A5:R5000"`. By default, DuckDB infers the range.
+   * @param options.stopAtEmpty - Stop reading an Excel sheet at the first empty row. Defaults to `true` when DuckDB infers the range and `false` when you specify a range.
+   * @param options.emptyAsVarchar - Infer text instead of numbers for Excel columns with an empty cell in the first data row. Defaults to `false`.
    * @returns The table, so methods can be chained.
    * @category Importing Data
    */
@@ -630,9 +646,9 @@ export default class SimpleTable extends Simple {
       unifyColumns?: boolean;
       columnTypes?: { [key: string]: string };
       columns?: string[];
-      // csv options
       header?: boolean;
       allText?: boolean;
+      // csv options
       delim?: string;
       skip?: number;
       nullPadding?: boolean;
@@ -645,6 +661,9 @@ export default class SimpleTable extends Simple {
       records?: boolean;
       // excel options
       sheet?: string;
+      range?: string;
+      stopAtEmpty?: boolean;
+      emptyAsVarchar?: boolean;
     } = {},
   ): this {
     loadData(this, files, options);

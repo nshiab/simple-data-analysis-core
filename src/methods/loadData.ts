@@ -9,34 +9,12 @@ import queryDB from "../helpers/queryDB.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 
+type LoadDataOptions = NonNullable<Parameters<SimpleTable["loadData"]>[1]>;
+
 export default function loadData(
   simpleTable: SimpleTable,
   files: string | string[],
-  options: {
-    fileType?: "csv" | "dsv" | "json" | "parquet" | "excel";
-    autoDetect?: boolean;
-    conditions?: string;
-    limit?: number;
-    includeFilename?: boolean;
-    unifyColumns?: boolean;
-    columnTypes?: { [key: string]: string };
-    columns?: string[];
-    // csv options
-    header?: boolean;
-    allText?: boolean;
-    delim?: string;
-    skip?: number;
-    nullPadding?: boolean;
-    ignoreErrors?: boolean;
-    compression?: "none" | "gzip" | "zstd";
-    encoding?: string;
-    strict?: boolean;
-    // json options
-    jsonFormat?: "unstructured" | "newlineDelimited" | "array";
-    records?: boolean;
-    // excel options
-    sheet?: string;
-  } = {},
+  options: LoadDataOptions = {},
 ) {
   files = Array.isArray(files) ? [...files] : files;
   options = structuredClone(options);
@@ -56,29 +34,6 @@ export default function loadData(
       typeof select === "string" ? select : buildParquetSelect(simpleTable, files, options, select),
   });
 }
-
-type LoadDataOptions = {
-  fileType?: "csv" | "dsv" | "json" | "parquet" | "excel";
-  autoDetect?: boolean;
-  conditions?: string;
-  limit?: number;
-  includeFilename?: boolean;
-  unifyColumns?: boolean;
-  columnTypes?: { [key: string]: string };
-  columns?: string[];
-  header?: boolean;
-  allText?: boolean;
-  delim?: string;
-  skip?: number;
-  nullPadding?: boolean;
-  ignoreErrors?: boolean;
-  compression?: "none" | "gzip" | "zstd";
-  encoding?: string;
-  strict?: boolean;
-  jsonFormat?: "unstructured" | "newlineDelimited" | "array";
-  records?: boolean;
-  sheet?: string;
-};
 
 function knownSourceSchema(
   files: string[],
@@ -227,9 +182,18 @@ function loadDataSelect(files: string[], options: LoadDataOptions): string | Par
         ? `, all_varchar=${String(options.allText).toUpperCase()}`
         : "";
 
-    return `SELECT ${selectColumns} FROM read_xlsx(${parseValue(files[0])}${
-      options.sheet ? `, sheet=${parseValue(options.sheet)}` : ""
-    }${header}${allText})${conditions}${limit}`;
+    const sheet = options.sheet ? `, sheet=${parseValue(options.sheet)}` : "";
+    const range = options.range !== undefined ? `, range=${parseValue(options.range)}` : "";
+    const stopAtEmpty =
+      typeof options.stopAtEmpty === "boolean"
+        ? `, stop_at_empty=${String(options.stopAtEmpty).toUpperCase()}`
+        : "";
+    const emptyAsVarchar =
+      typeof options.emptyAsVarchar === "boolean"
+        ? `, empty_as_varchar=${String(options.emptyAsVarchar).toUpperCase()}`
+        : "";
+
+    return `SELECT ${selectColumns} FROM read_xlsx(${parseValue(files[0])}${sheet}${header}${allText}${range}${stopAtEmpty}${emptyAsVarchar})${conditions}${limit}`;
   } else {
     throw unsupportedFileTypeError(files[0], options.fileType, fileExtension);
   }

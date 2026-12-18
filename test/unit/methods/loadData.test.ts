@@ -255,9 +255,11 @@ test("loadDataQuery escapes generated string literals", () => {
   const excelQuery = loadDataQuery("data", ["owner's.xlsx"], {
     fileType: "excel",
     sheet: "Owner's Data",
+    range: "A1:B2'",
   });
   expect(excelQuery).toContain("read_xlsx('owner''s.xlsx'");
   expect(excelQuery).toContain("sheet='Owner''s Data'");
+  expect(excelQuery).toContain("range='A1:B2'''");
 });
 
 test("loadDataQuery uses partial CSV type overrides", () => {
@@ -909,6 +911,61 @@ test("should load data from a xlsx file", async () => {
   ]);
   await sdb.close();
 });
+test("loadData reads an Excel range below a title and infers text for empty cells", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/output/orders.xlsx";
+    await sdb.customQuery("INSTALL excel; LOAD excel;");
+    await sdb.customQuery(`
+      COPY (SELECT * FROM (VALUES
+        ('Order report', NULL),
+        ('Item', 'Category'),
+        ('Apple', NULL),
+        (NULL, NULL),
+        ('Pear', 'Fruit'),
+        ('Total', '2')
+      ) AS t(item, category)) TO '${file}' (FORMAT XLSX, HEADER FALSE, SHEET 'Orders')
+    `);
+
+    const options = { sheet: "Orders", range: "A2:B5", emptyAsVarchar: true };
+    const first = { Item: "Apple", Category: null };
+    expect(await sdb.newTable().loadData(file, options).getData()).toStrictEqual([
+      first,
+      { Item: null, Category: null },
+      { Item: "Pear", Category: "Fruit" },
+    ]);
+    expect(
+      await sdb
+        .newTable()
+        .loadData(file, { ...options, stopAtEmpty: true })
+        .getData(),
+    ).toStrictEqual([first]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("loadData can continue past a blank Excel row without an explicit range", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/output/items.xlsx";
+    await sdb.customQuery("INSTALL excel; LOAD excel;");
+    await sdb.customQuery(`
+      COPY (SELECT * FROM (VALUES ('Apple'), (NULL), ('Pear')) AS t(item))
+      TO '${file}' (FORMAT XLSX, HEADER TRUE)
+    `);
+
+    expect(await sdb.newTable().loadData(file).getData()).toStrictEqual([{ item: "Apple" }]);
+    expect(await sdb.newTable().loadData(file, { stopAtEmpty: false }).getData()).toStrictEqual([
+      { item: "Apple" },
+      { item: null },
+      { item: "Pear" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should load data from a specific sheet in an xlsx file", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
