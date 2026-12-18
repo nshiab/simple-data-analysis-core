@@ -26,6 +26,31 @@ test("SQL references match complete decoded identifiers", async () => {
   }
 });
 
+test("dynamic query calls can read any registered table", async () => {
+  const sdb = new SimpleDB();
+  try {
+    sdb.newTable("items");
+    sdb.newTable("orders");
+    for (const sql of [
+      `FROM "QuErY" /* sql */ ('FROM items')`,
+      `FROM main.QUERY_TABLE -- table\n ('ord' || 'ers')`,
+    ]) {
+      expect(referencedTables([sql], sdb).map((table) => table.name)).toStrictEqual([
+        "items",
+        "orders",
+      ]);
+    }
+    expect(
+      referencedTables(
+        [`SELECT query, "query_table", 'query(', $$query_table($$ /* query() */`, "query", "(1)"],
+        sdb,
+      ),
+    ).toStrictEqual([]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("SQL references exclude all literal and comment forms", async () => {
   const sdb = new SimpleDB();
   try {
