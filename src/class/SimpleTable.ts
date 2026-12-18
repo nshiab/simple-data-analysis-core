@@ -613,7 +613,7 @@ export default class SimpleTable extends Simple {
    * @param options.header - Use the first row after skipping as column names. Applies to CSV, DSV, and Excel files. Defaults to `true`.
    * @param options.allText - Read all columns as text. Applies to CSV, DSV, and Excel files. Defaults to `false`.
    * @param options.delim - The delimiter used in the file. Applicable to CSV and DSV files. By default, the delimiter is inferred.
-   * @param options.skip - Skip this many CSV or DSV lines or Excel worksheet rows before reading the header or data. Defaults to `0`. In Excel, a positive `skip` starts the table on row `skip + 1`. The first group of consecutive nonempty cells in that row determines which columns to read. An empty starting row raises an error. Reading stops at the first empty row in the table.
+   * @param options.skip - The number of rows to skip before reading the header or data. Applies to CSV, DSV, and Excel files. Defaults to `0`. For Excel files, reading stops at the first completely empty row.
    * @param options.nullPadding - If `true`, when a row has fewer columns than expected, the remaining columns on the right will be padded with `NULL` values. Defaults to `false`.
    * @param options.ignoreErrors - If `true`, parsing errors encountered will be ignored, and rows with errors will be skipped. Defaults to `false`.
    * @param options.compression - The compression type of the file. Applicable to CSV files. Defaults to `none`.
