@@ -11,9 +11,11 @@ import type {
 } from "./pendingOps.ts";
 import updateIndexes from "./updateIndexes.ts";
 import cleanSQL from "./cleanSQL.ts";
+import scanSQL from "./scanSQL.ts";
 import referencedTables from "./referencedTables.ts";
 import ensureSpatial from "./ensureSpatial.ts";
 import extractTypes from "./extractTypes.ts";
+import foldIdentifier from "./foldIdentifier.ts";
 import mergeOptions from "./mergeOptions.ts";
 import queryDB from "./queryDB.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
@@ -99,9 +101,9 @@ export default async function flushAllTables(sdb: SimpleDB): Promise<void> {
 /**
  * An open run of consecutive fusable operations on one table, accumulated
  * while the flush walks the program-order replay. A segment closes when the
- * replay moves to another table, reaches a barrier or dependency through
- * user-supplied SQL, or reaches the end. Keeping only contiguous operations
- * together preserves database-wide failure order.
+ * replay moves to another table, reaches a barrier or a step that requires
+ * all earlier writes, encounters a dependency through user-supplied SQL, or
+ * ends. Keeping contiguous steps together preserves database-wide failure order.
  */
 type Segment = {
   table: SimpleTable;
@@ -167,7 +169,10 @@ async function replayEntries(sdb: SimpleDB, pendingEntries: PendingEntry[]): Pro
       current = entry;
       const { table, op } = entry;
 
-      if (open !== null && open.table !== table) {
+      if (
+        open !== null &&
+        (open.table !== table || (op.kind === "fusable" && op.startsNewSegment))
+      ) {
         await runOpenSegment();
       }
 
@@ -324,11 +329,58 @@ async function drainAsyncOperationFrame(frame: AsyncOperationFrame): Promise<voi
   }
 }
 
+function hasDynamicTableRead(sql: string): boolean {
+  if (!/query/i.test(sql)) return false;
+  let previous = "";
+  for (const token of scanSQL(sql)) {
+    if (token.kind === "trivia") continue;
+    if (token.text === "(" && /^(?:query(?:_table)?|"query(?:_table)?")$/i.test(previous)) {
+      return true;
+    }
+    previous = token.text;
+  }
+  return false;
+}
+
 async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void> {
+  // query() and query_table() can read the target by a computed name. Keep
+  // the leading write visible to them, without breaking projection pushdown
+  // in unrelated source segments or changing the following chain.
+  const first = ops[0];
+  if (
+    ops.length > 1 &&
+    first.kind === "fusable" &&
+    first.startsNewSegment &&
+    ops.some((op) => op.rawSQL?.some(hasDynamicTableRead))
+  ) {
+    await runStepwise(table, first);
+    ops = ops.slice(1);
+  }
+
   if (ops.length === 1) {
     await runStepwise(table, ops[0]);
     return;
   }
+
+  // DuckDB resolves s1.x against a relation named s1 before a STRUCT column
+  // with that name. Reserve aliases across the whole chain before compiling
+  // its first step, including names used in later SQL fragments.
+  const usedNames = new Set(
+    getRegisteredTables(table.sdb).map((input) => foldIdentifier(input.name)),
+  );
+  const reserveNames = (sql: string) => {
+    // Quoted names match too. A match in a literal or comment only skips a number.
+    for (const [name] of sql.matchAll(/\bs[1-9]\d*\b/gi)) usedNames.add(foldIdentifier(name));
+  };
+  for (const op of ops) {
+    for (const sql of op.rawSQL ?? []) reserveNames(sql);
+  }
+  let aliasIndex = 1;
+  const nextAlias = (conflicts?: string) => {
+    if (conflicts) reserveNames(conflicts);
+    while (usedNames.has(`s${aliasIndex}`)) aliasIndex++;
+    return `s${aliasIndex++}`;
+  };
 
   // Normalize each fragment once using the database syntax before composition.
   const ctes: CompiledCte[] = [];
@@ -342,7 +394,7 @@ async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void
     const op = ops[i];
     let compiled: CompiledOp;
     try {
-      compiled = await compileOp(table, op, ctes, schema, spatialRequested);
+      compiled = await compileOp(table, op, ctes, schema, spatialRequested, nextAlias);
     } catch (error) {
       // Flush-time validation (or a broken earlier fragment surfacing at
       // DESCRIBE) fails the chain at this operation. The steps before it
@@ -378,20 +430,13 @@ async function compileOp(
   ctes: CompiledCte[],
   schema: TableSchema | null,
   spatialRequested = false,
+  nextAlias?: (conflicts?: string) => string,
 ): Promise<CompiledOp> {
   if (op.needsSpatial) {
     await ensureSpatial(table);
   }
 
-  // Source relations can read tables named s1, s2, etc. A generated CTE must
-  // not shadow those physical inputs, including in later chain fragments.
-  const usedNames = new Set([
-    ...getRegisteredTables(table.sdb).map((input) => input.name.toLowerCase()),
-    ...ctes.map((cte) => cte.alias),
-  ]);
-  let aliasIndex = ctes.length + 1;
-  while (usedNames.has(`s${aliasIndex}`)) aliasIndex++;
-  const alias = `s${aliasIndex}`;
+  const alias = nextAlias?.() ?? ""; // Stepwise execution does not emit a CTE.
   if (op.kind === "source") {
     return {
       cte: {
@@ -403,8 +448,8 @@ async function compileOp(
     };
   }
 
-  const input =
-    ctes.length === 0 ? quoteIdentifier(table.name) : quoteIdentifier(ctes[ctes.length - 1].alias);
+  const previous = ctes.at(-1);
+  const input = quoteIdentifier(previous?.alias ?? table.name);
   const inputSchema =
     op.needsSchema && schema === null ? await describeChain(table, ctes, spatialRequested) : schema;
   const buildSchema = inputSchema ?? {};
@@ -416,7 +461,19 @@ async function compileOp(
         : op.preservesSchema === true
           ? inputSchema
           : null;
-  const select = op.buildSelect(input, buildSchema);
+  let select = op.buildSelect(input, buildSchema);
+  // A generated column reference can also bind to the entire input row if
+  // the column is missing. Only this SELECT consumes the previous CTE, so
+  // we can rename it here before another fragment uses the compiled SQL.
+  if (
+    previous &&
+    nextAlias &&
+    typeof select === "string" &&
+    (select.includes(input.toUpperCase()) || select.indexOf(input) !== select.lastIndexOf(input))
+  ) {
+    previous.alias = nextAlias(select);
+    select = op.buildSelect(quoteIdentifier(previous.alias), buildSchema);
+  }
   if (typeof select !== "string") {
     return { ...select, alias, values: resolveValues(op, buildSchema), schema: outputSchema };
   }
