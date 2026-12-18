@@ -423,3 +423,31 @@ test("keepValues cannot bind a missing column to a differently cased split alias
     await sdb.close();
   }
 });
+
+test.each(["query('SELECT 1')", "query('FROM other')", "query_table('other')"])(
+  "a filter using %s keeps an unrelated CSV projection in the scan",
+  async (source) => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb
+        .newTable("other")
+        .loadArray([{ v: 42 }])
+        .run();
+      const rows = await sdb
+        .newTable("items")
+        .loadData("test/data/files/data.csv", { columnTypes: { key2: "INTEGER" } })
+        .filter(`EXISTS (SELECT 1 FROM ${source})`)
+        .selectColumns("key1")
+        .getData();
+
+      expect(rows).toStrictEqual([
+        { key1: "1" },
+        { key1: "3" },
+        { key1: "8" },
+        { key1: "brioche" },
+      ]);
+    } finally {
+      await sdb.close();
+    }
+  },
+);

@@ -291,27 +291,28 @@ test("should check non-strict split targets after a rename and before a projecti
   }
 });
 
-test.each(["query_table('items')", "query('FROM items')"])(
-  "a filter using %s reads the table after the non-strict split",
-  async (source) => {
-    const sdb = new SimpleDB();
-    try {
-      const data = await sdb
-        .newTable("items")
-        .loadArray([{ txt: "1,b" }, { txt: "2,c" }])
-        .splitSpread("txt", ",", ["x", "b"], { strict: false })
-        .filter(`EXISTS (SELECT 1 FROM ${source} WHERE x = '1')`)
-        .getData();
+test.each([
+  "query_table('items')",
+  "query('FROM items')",
+  `"QuErY_TaBlE" /* name */ ('it' || 'ems')`,
+])("a filter using %s reads the table after the non-strict split", async (source) => {
+  const sdb = new SimpleDB();
+  try {
+    const data = await sdb
+      .newTable("items")
+      .loadArray([{ txt: "1,b" }, { txt: "2,c" }])
+      .splitSpread("txt", ",", ["x", "b"], { strict: false })
+      .filter(`EXISTS (SELECT 1 FROM ${source} WHERE x = '1')`)
+      .getData();
 
-      expect(data).toStrictEqual([
-        { txt: "1,b", x: "1", b: "b" },
-        { txt: "2,c", x: "2", b: "c" },
-      ]);
-    } finally {
-      await sdb.close();
-    }
-  },
-);
+    expect(data).toStrictEqual([
+      { txt: "1,b", x: "1", b: "b" },
+      { txt: "2,c", x: "2", b: "c" },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
 
 test("should bind a spread separator containing an apostrophe", async () => {
   const sdb = new SimpleDB();

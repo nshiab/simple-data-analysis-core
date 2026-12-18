@@ -11,6 +11,7 @@ import type {
 } from "./pendingOps.ts";
 import updateIndexes from "./updateIndexes.ts";
 import cleanSQL from "./cleanSQL.ts";
+import scanSQL from "./scanSQL.ts";
 import referencedTables from "./referencedTables.ts";
 import ensureSpatial from "./ensureSpatial.ts";
 import extractTypes from "./extractTypes.ts";
@@ -328,7 +329,34 @@ async function drainAsyncOperationFrame(frame: AsyncOperationFrame): Promise<voi
   }
 }
 
+function hasDynamicTableRead(sql: string): boolean {
+  if (!/query/i.test(sql)) return false;
+  let previous = "";
+  for (const token of scanSQL(sql)) {
+    if (token.kind === "trivia") continue;
+    if (token.text === "(" && /^(?:query(?:_table)?|"query(?:_table)?")$/i.test(previous)) {
+      return true;
+    }
+    previous = token.text;
+  }
+  return false;
+}
+
 async function runSegment(table: SimpleTable, ops: RelationalOp[]): Promise<void> {
+  // query() and query_table() can read the target by a computed name. Keep
+  // the leading write visible to them, without breaking projection pushdown
+  // in unrelated source segments or changing the following chain.
+  const first = ops[0];
+  if (
+    ops.length > 1 &&
+    first.kind === "fusable" &&
+    first.startsNewSegment &&
+    ops.some((op) => op.rawSQL?.some(hasDynamicTableRead))
+  ) {
+    await runStepwise(table, first);
+    ops = ops.slice(1);
+  }
+
   if (ops.length === 1) {
     await runStepwise(table, ops[0]);
     return;
