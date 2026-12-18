@@ -11,12 +11,8 @@ export default async function getLastRow(
 ) {
   const queryResult = await queryDB(
     simpleTable,
-    `WITH "numberedRowsForGetLastRow" AS (
-                SELECT *, row_number() OVER () as "rowNumberForGetLastRow" FROM ${quoteIdentifier(
-                  simpleTable.name,
-                )}${options.conditions ? ` WHERE ${options.conditions}` : ""}
-            )
-            SELECT * FROM "numberedRowsForGetLastRow" ORDER BY "rowNumberForGetLastRow" DESC LIMIT 1;`,
+    `SELECT * FROM ${quoteIdentifier(simpleTable.name)}${options.conditions ? ` WHERE ${options.conditions}` : ""}
+     ORDER BY row_number() OVER () DESC LIMIT 1;`,
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       returnData: true,
@@ -27,11 +23,5 @@ export default async function getLastRow(
   if (!queryResult) {
     throw new Error("The query did not return a result.");
   }
-  const result = queryResult[0];
-  if (result === undefined) {
-    return null;
-  }
-  delete result.rowNumberForGetLastRow;
-
-  return result;
+  return queryResult[0] ?? null;
 }

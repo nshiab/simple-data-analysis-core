@@ -1,3 +1,4 @@
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import assertColumnsExist from "../helpers/assertColumnsExist.ts";
 import getStatExpression, { allStats, type Stat } from "../helpers/getStatExpression.ts";
 import keepNumericalColumns from "../helpers/keepNumericalColumns.ts";
@@ -160,8 +161,8 @@ function addSummaryRowsSelect(
   }
 
   const selectedColumnSet = new Set(selectedColumns);
-  const kindColumn = unusedColumn(schema, "_sda_stat_kind");
-  const orderColumn = unusedColumn({ ...schema, [kindColumn]: "INTEGER" }, "_sda_stat_order");
+  const kindColumn = freshIdentifier(tableColumns, "_sda_stat_kind");
+  const orderColumn = freshIdentifier(tableColumns, "_sda_stat_order");
   const projectedColumns = tableColumns.map(quoteIdentifier).join(", ");
   const dataKind = position === "top" ? 1 : 0;
   const statKind = position === "top" ? 0 : 1;
@@ -228,12 +229,4 @@ function getSummaryRowExpression(
   // UNION ALL does not round detail rows, and allow a carry into a new digit.
   const width = stat === "sum" ? 38 : Math.min(38, Number(decimalType[1]) + 1);
   return `CAST(${expression} AS DECIMAL(${width},${decimalType[2]}))`;
-}
-
-function unusedColumn(schema: TableSchema, base: string): string {
-  let column = base;
-  while (schema[column] !== undefined) {
-    column += "_";
-  }
-  return column;
 }

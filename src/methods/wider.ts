@@ -1,7 +1,8 @@
 import roundExpression from "../helpers/roundExpression.ts";
 import { isNumericScalarType } from "../helpers/prepareNumericFeatures.ts";
-import assertColumnsExist from "../helpers/assertColumnsExist.ts";
-import foldIdentifier from "../helpers/foldIdentifier.ts";
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import parseValue from "../helpers/parseValue.ts";
+import requireColumn from "../helpers/requireColumn.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
@@ -22,15 +23,17 @@ export default function wider(
   options = structuredClone(options);
   queueOp(simpleTable, {
     kind: "barrier",
+    columnChanges: { remove: [namesFrom, valuesFrom] },
     method: "wider()",
     parameters: { namesFrom, valuesFrom, options },
     execute: async () => {
       const { stat, decimals } = options;
-      const types =
-        stat === undefined || decimals !== undefined ? await simpleTable.getTypes() : {};
-      const columns = Object.keys(types);
-      const valueColumn =
-        columns.find((name) => foldIdentifier(name) === foldIdentifier(valuesFrom)) ?? valuesFrom;
+      const types = await simpleTable.getTypes();
+      const { name: nameColumn } = requireColumn(types, namesFrom, "wider()");
+      const { name: valueColumn } = requireColumn(types, valuesFrom, "wider()");
+      const groups = Object.keys(types).filter(
+        (column) => column !== nameColumn && column !== valueColumn,
+      );
       const table = quoteIdentifier(simpleTable.name);
       const queryOptions = mergeOptions(simpleTable, {
         table: simpleTable.name,
@@ -52,17 +55,24 @@ export default function wider(
         decimals,
         outputType,
       );
-      let pivotKey = quoteIdentifier(namesFrom);
+      const name = quoteIdentifier(nameColumn);
+      const pivotKey = `CAST(${name} AS VARCHAR)`;
+      // Check the headers before DuckDB can suffix duplicates. Pass the sorted
+      // keys to PIVOT so it doesn't scan the input again to discover them.
+      // Prefix each distinct key so the driver preserves a leading U+FEFF.
+      const headers = await queryDB(
+        simpleTable,
+        `SELECT ' ' || header AS label FROM (
+          SELECT DISTINCT ${pivotKey} AS header FROM ${table} WHERE ${name} IS NOT NULL
+        ) ORDER BY header ASC`,
+        { ...queryOptions, returnData: true },
+      );
+      const keys = (headers ?? []).map(({ label }) => String(label).slice(1));
+      const labels = keys.map((key) => (key === "" ? "''" : key));
+      assertNewColumns({}, [...groups, ...labels], "wider()");
+
       if (stat === undefined) {
-        const nameColumn =
-          columns.find((name) => foldIdentifier(name) === foldIdentifier(namesFrom)) ?? namesFrom;
-        assertColumnsExist(types, [nameColumn, valueColumn], "wider()");
-        const name = quoteIdentifier(nameColumn);
-        // Use the same text key for the duplicate check and the output column.
-        pivotKey = `CAST(${name} AS VARCHAR)`;
-        const groupKeys = columns
-          .filter((column) => column !== nameColumn && column !== valueColumn)
-          .map(quoteIdentifier);
+        const groupKeys = groups.map(quoteIdentifier);
         const cellFields = [
           ...groupKeys.map((key) => `${key} := ${key}`),
           `${name} := ${pivotKey}`,
@@ -84,7 +94,7 @@ export default function wider(
       }
       await queryDB(
         simpleTable,
-        `CREATE OR REPLACE TABLE ${table} AS SELECT * FROM (PIVOT ${table} ON ${pivotKey} USING ${expression});`,
+        `CREATE OR REPLACE TABLE ${table} AS SELECT * FROM (PIVOT ${table} ON ${pivotKey} IN (${keys.map(parseValue).join(", ")}) USING ${expression});`,
         queryOptions,
       );
     },

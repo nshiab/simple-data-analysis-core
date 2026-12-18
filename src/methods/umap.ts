@@ -38,38 +38,24 @@ async function execute(table: SimpleTable, columns: string | string[], options: 
   if (!["euclidean", "cosine"].includes(metric)) {
     throw new Error("metric must be euclidean or cosine.");
   }
-  const sourceColumns = await table.getColumns();
-  if (sourceColumns.some((c) => ["umapx", "umapy"].includes(c.toLowerCase()))) {
-    throw new Error("UMAP output columns umapX and umapY must not already exist.");
-  }
-
-  const connection = table.connection!;
-  const [sourceOid, sourceTemporary] =
-    (
-      await connection.runAndReadAll(
-        `SELECT table_oid,temporary FROM duckdb_tables()
-      WHERE lower(table_name)=lower($1) AND schema_name=current_schema()
-        AND database_name IN (current_database(),'temp')
-      ORDER BY temporary DESC LIMIT 1`,
-        [table.name],
-      )
-    ).getRowsJS()[0] ?? [];
-  if (typeof sourceOid !== "number" && typeof sourceOid !== "bigint") {
-    throw new Error("UMAP requires a materialized source table.");
-  }
-  const q = quoteIdentifier;
-  const count = await readScalarNumber(connection, `SELECT count(*) FROM ${q(table.name)}`);
-  if (count < 3 || count > 0x7fffffff) {
-    throw new Error("UMAP requires between 3 and 2147483647 rows.");
-  }
   const prepared = await prepareNumericFeatures(
     table,
     typeof columns === "string"
       ? { kind: "vector", column: columns }
       : { kind: "scalars", columns },
-    { method: "umap()" },
+    {
+      method: "umap()",
+      outputColumns: ["umapX", "umapY"],
+      validateRowCount(count) {
+        if (count < 3 || count > 0x7fffffff) {
+          throw new Error("UMAP requires between 3 and 2147483647 rows.");
+        }
+      },
+    },
   );
-  const dimensions = prepared.dimensions;
+  const { dimensions, rowCount: count, sourceOid, sourceTemporary } = prepared;
+  const connection = table.connection!;
+  const q = quoteIdentifier;
   const suffix = crypto.randomUUID().replaceAll("-", "");
   const name = (part: string) => `__sda_umap_${suffix}_${part}`;
   const ordinal = q(prepared.rowIdColumn);

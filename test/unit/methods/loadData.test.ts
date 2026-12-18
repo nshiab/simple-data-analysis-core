@@ -48,6 +48,101 @@ for (const { file, conditions, columns, expected } of [
   });
 }
 
+test("loadData keeps matching NaN rows in Parquet files without NaN counts", async () => {
+  const sdb = new SimpleDB();
+  try {
+    // PyArrow 22 wrote [1, NaN, 2] as DOUBLE and FLOAT in two row groups without NaN counts.
+    const file = "test/data/files/parquet-nan-no-count.parquet";
+    const options = { columns: ["k"], conditions: "d > 100 && f > 100" };
+    expect(await sdb.newTable().loadData(file, options).getData()).toStrictEqual([{ k: 2 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("loadData casts partial Parquet overrides before conditions and keeps union columns", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const first = "test/output/ages-a.parquet";
+    const second = "test/output/ages-b.parquet";
+    await sdb.customQuery(
+      `COPY (SELECT * FROM (VALUES ('007', 'Ana'), ('025', 'Ben')) AS t("AgE", name)) TO '${first}' (FORMAT PARQUET);`,
+    );
+    await sdb.customQuery(
+      `COPY (SELECT 'Cam' AS name, 100 AS "AgE", 3 AS extra) TO '${second}' (FORMAT PARQUET);`,
+    );
+
+    const files = [first, second];
+    const options = { columnTypes: { age: "INTEGER" }, unifyColumns: true };
+    const union = sdb.newTable().loadData(files, options).sort({ name: "asc" });
+    expect(await union.getColumns()).toStrictEqual(["AgE", "name", "extra"]);
+    expect(await union.getData()).toStrictEqual([
+      { AgE: 7, name: "Ana", extra: null },
+      { AgE: 25, name: "Ben", extra: null },
+      { AgE: 100, name: "Cam", extra: 3 },
+    ]);
+
+    const filtered = sdb.newTable().loadData(files, {
+      ...options,
+      columns: ["name", "filename", "file_row_number", "file_row_group_number"],
+      includeFilename: false,
+      conditions: `read_parquet.age > 20 && filename LIKE '%ages-a.parquet'`,
+      limit: 1,
+    });
+    expect(await filtered.getData()).toStrictEqual([
+      { name: "Ben", filename: first, file_row_number: 1, file_row_group_number: 0 },
+    ]);
+
+    const typedRowNumber = sdb.newTable().loadData(first, {
+      columnTypes: { file_row_number: "VARCHAR" },
+      columns: ["file_row_number"],
+      conditions: `file_row_number LIKE '1'`,
+    });
+    expect(await typedRowNumber.getData()).toStrictEqual([{ file_row_number: "1" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("loadData keeps physical Parquet filename columns and reports invalid casts", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/output/physical-filename.parquet";
+    await sdb.customQuery(
+      `COPY (SELECT 'recorded' AS "FileName", '025' AS age) TO '${file}' (FORMAT PARQUET);`,
+    );
+
+    const filtered = sdb.newTable().loadData(file, {
+      columnTypes: { age: "INTEGER" },
+      conditions: `"filename" = 'recorded' && age > 20`,
+    });
+    expect(await filtered.getData()).toStrictEqual([{ FileName: "recorded", age: 25 }]);
+
+    const invalid = sdb.newTable().loadData(file, { columnTypes: { filename: "INTEGER" } });
+    await expect(invalid.getData()).rejects.toThrow(/Could not convert string 'recorded'/);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("loadData keeps implicit Parquet columns out of wildcard conditions on cast columns", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/output/numeric-columns.parquet";
+    await sdb.customQuery(
+      `COPY (SELECT k, k::VARCHAR AS value FROM (VALUES (0), (2)) AS t(k)) TO '${file}' (FORMAT PARQUET);`,
+    );
+    const table = sdb.newTable().loadData(file, {
+      columnTypes: { value: "INTEGER" },
+      columns: ["filename", "k"],
+      conditions: `COLUMNS(*) > 0 && read_parquet.filename LIKE '%.parquet'`,
+    });
+    expect(await table.getData()).toStrictEqual([{ filename: file, k: 2 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("loadData captures conditions and fuses downstream operations across multiple files", async () => {
   const sdb = new SimpleDB();
   try {

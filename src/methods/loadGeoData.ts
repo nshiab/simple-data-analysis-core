@@ -1,10 +1,15 @@
+import ensureExtension from "../helpers/ensureExtension.ts";
+import ensureSpatial from "../helpers/ensureSpatial.ts";
+import { existsSync } from "node:fs";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import getExtension from "../helpers/getExtension.ts";
+import extractTypes from "../helpers/extractTypes.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import parseValue from "../helpers/parseValue.ts";
 import queryDB from "../helpers/queryDB.ts";
 import queueOp from "../helpers/queueOp.ts";
 import removeColumnsNow from "../helpers/removeColumnsNow.ts";
+import SDAError from "../class/SDAError.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import { recordCacheTableReferences } from "../helpers/cacheTableDependencies.ts";
 import { getOsmFileSuffix } from "../helpers/osmFiles.ts";
@@ -31,6 +36,7 @@ export default function loadGeoData(
   }
   queueOp(simpleTable, {
     kind: "barrier",
+    columnChanges: "clear",
     method: "loadGeoData()",
     parameters: { file, options },
     execute: () => executeLoadGeoData(simpleTable, file, options),
@@ -47,42 +53,52 @@ async function executeLoadGeoData(
     options.columns !== undefined && options.columns.length > 0
       ? options.columns.map(quoteIdentifier).join(", ")
       : "*";
-  const spatialSetup = simpleTable.sdb.spatialLoaded
-    ? ""
-    : "INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;";
+  await ensureSpatial(simpleTable);
+  if (/^(https?|s3):\/\//i.test(file)) await ensureExtension(simpleTable, "httpfs");
   const conditions = options.conditions ? ` WHERE ${options.conditions}` : "";
+  const queryOptions = mergeOptions(simpleTable, {
+    table: simpleTable.name,
+    method: "loadGeoData()",
+    parameters: { file, options },
+  });
+  const table = quoteIdentifier(simpleTable.name);
 
+  let reader: string;
   if (fileExtension === "geoparquet" || fileExtension === "parquet") {
-    await queryDB(
-      simpleTable,
-      `${spatialSetup}${file.toLowerCase().includes("http") ? " INSTALL https; LOAD https;" : ""}
-      CREATE OR REPLACE TABLE ${quoteIdentifier(
-        simpleTable.name,
-      )} AS SELECT ${selectColumns} FROM read_parquet(${parseValue(file)})${conditions};`,
-      mergeOptions(simpleTable, {
-        table: simpleTable.name,
-        method: "loadGeoData()",
-        parameters: { file, options },
-      }),
-    );
+    reader = `read_parquet(${parseValue(file)})`;
   } else {
     const isLocalZip =
       /\.zip$/i.test(file) && !file.startsWith("/vsizip/") && !/^[a-z][\w+.-]*:\/\//i.test(file);
     const source = isLocalZip ? `/vsizip/${file}` : file;
-    await queryDB(
-      simpleTable,
-      `${spatialSetup}${file.toLowerCase().includes("http") ? " INSTALL https; LOAD https;" : ""}
-      CREATE OR REPLACE TABLE ${quoteIdentifier(
-        simpleTable.name,
-      )} AS SELECT ${selectColumns} FROM ST_Read(${parseValue(source)})${conditions};`,
-      mergeOptions(simpleTable, {
-        table: simpleTable.name,
-        method: "loadGeoData()",
-        parameters: { file, options },
-      }),
-    );
+    reader = `ST_Read(${parseValue(source)})`;
   }
-  simpleTable.sdb.spatialLoaded = true;
+  const source = `SELECT ${selectColumns} FROM ${reader}${conditions}`;
+  let projected = source;
+  let resolvedProjection = false;
+  // DESCRIBE can reopen the file to bind its schema. Use that extra metadata
+  // read for local files only, and avoid binding a condition that may contain
+  // additional statements.
+  if (options.toEPSG4326 && existsSync(file) && !conditions.includes(";")) {
+    try {
+      const types = extractTypes(
+        await queryDB(simpleTable, `DESCRIBE ${source}`, {
+          ...queryOptions,
+          returnData: true,
+        }),
+      );
+      if (types.geom?.startsWith("GEOMETRY('")) {
+        if (types.geom !== "GEOMETRY('EPSG:4326')") {
+          projected = reprojectSelect(`(${source}\n)`);
+        }
+        resolvedProjection = true;
+      }
+    } catch (error) {
+      if (!(error instanceof SDAError)) throw error;
+      // Some readers cannot bind metadata separately. Let the normal load
+      // report any error, or resolve the CRS after reading the rows.
+    }
+  }
+  await queryDB(simpleTable, `CREATE OR REPLACE TABLE ${table} AS ${projected};`, queryOptions);
 
   const mayIncludeOgcFid =
     options.columns === undefined ||
@@ -92,24 +108,20 @@ async function executeLoadGeoData(
     await removeColumnsNow(simpleTable, ["OGC_FID"], "loadGeoData()");
   }
 
-  if (options.toEPSG4326) {
+  if (options.toEPSG4326 && !resolvedProjection) {
     const geoType = await simpleTable.getProjection("geom");
     if (geoType !== "GEOMETRY('EPSG:4326')") {
       // The reprojection runs directly (not with the sync reproject builder,
       // which would queue for the next flush).
       await queryDB(
         simpleTable,
-        `CREATE OR REPLACE TABLE ${quoteIdentifier(
-          simpleTable.name,
-        )} AS SELECT * REPLACE (ST_Transform("geom", 'EPSG:4326')::GEOMETRY('EPSG:4326') AS "geom") FROM ${quoteIdentifier(
-          simpleTable.name,
-        )}`,
-        mergeOptions(simpleTable, {
-          table: simpleTable.name,
-          method: "loadGeoData()",
-          parameters: { file, options },
-        }),
+        `CREATE OR REPLACE TABLE ${table} AS ${reprojectSelect(table)}`,
+        queryOptions,
       );
     }
   }
+}
+
+function reprojectSelect(input: string): string {
+  return `SELECT * REPLACE (ST_Transform("geom", 'EPSG:4326')::GEOMETRY('EPSG:4326') AS "geom") FROM ${input}`;
 }

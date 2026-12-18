@@ -1,3 +1,4 @@
+import ensureExtension from "../helpers/ensureExtension.ts";
 import queryDbFile from "../helpers/queryDbFile.ts";
 import { existsSync } from "node:fs";
 import type SimpleDB from "../class/SimpleDB.ts";
@@ -23,7 +24,7 @@ export default async function loadDB(sdb: SimpleDB, file: string) {
   const target = quoteIdentifier(destination);
   const name = `__sda_import_${crypto.randomUUID().replaceAll("-", "")}`;
   const source = quoteIdentifier(name);
-  if (type === "sqlite") await queryDbFile(sdb, "INSTALL sqlite; LOAD sqlite;");
+  if (type === "sqlite") await ensureExtension(sdb, "sqlite");
   await queryDbFile(sdb, `ATTACH '${cleanPath(file)}' AS ${source} (TYPE ${type}, READ_ONLY);`);
 
   try {

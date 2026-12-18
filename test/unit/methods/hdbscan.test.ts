@@ -685,64 +685,47 @@ test("hdbscan rejects malformed and non-finite features with no publication", as
   }
 });
 
-test("hdbscan rejects invalid feature specifications and all output collisions early", async () => {
+test("hdbscan allows distinct non-ASCII output names", async () => {
   const sdb = new SimpleDB();
   try {
-    await sdb.customQuery(`CREATE TABLE source AS SELECT
-      NULL::DOUBLE[1] AS features,42 AS "Cluster",'keep' AS "É"`);
-    const table = sdb.newTable("source");
-    const before = await table.getData();
-    for (const [output, options] of [
-      ["cluster", { membershipScoreColumn: "CLUSTER" }],
-      ["group", { membershipScoreColumn: "score", outlierScoreColumn: "SCORE" }],
-    ] as const) {
-      await assertRejects(
-        () => table.hdbscan("features", output, options).run(),
-        Error,
-        options.membershipScoreColumn === "CLUSTER"
-          ? "source column already exists"
-          : "refer to the same column",
-      );
-      expect(await table.getData()).toStrictEqual(before);
-      expect(await scratchRelations(sdb)).toStrictEqual([]);
-    }
-
-    await sdb.customQuery(
-      `CREATE OR REPLACE TABLE source AS SELECT * FROM (VALUES
-      (0.0,'a','x'),(1.0,'b','y'),(2.0,'c','z')
-    ) rows(x,label,"É")`,
-    );
-    for (const [columns, message] of [
-      [[], "at least one numeric scalar column"],
-      [["x", "X"], "duplicate input column"],
-      [["missing"], "could not find column"],
-      [["label"], "not numeric scalars"],
-      ["x", "numeric LIST or ARRAY column"],
-    ] as [string | string[], string][]) {
-      await assertRejects(
-        () =>
-          table
-            .hdbscan(columns, "cluster", {
-              minClusterSize: 2,
-              minSamples: 1,
-            })
-            .run(),
-        Error,
-        message,
-      );
-      expect(await scratchRelations(sdb)).toStrictEqual([]);
-    }
-    await table
-      .hdbscan(["x"], "é", {
-        minClusterSize: 2,
-        minSamples: 1,
-      })
-      .run();
-    expect(Object.keys(await table.getTypes())).toStrictEqual(["x", "label", "É", "é"]);
+    const table = sdb.newTable().loadArray([
+      { x: 0, É: "x" },
+      { x: 1, É: "y" },
+      { x: 2, É: "z" },
+    ]);
+    await table.hdbscan(["x"], "é", { minClusterSize: 2, minSamples: 1 }).run();
+    expect(await table.getColumns()).toStrictEqual(["x", "É", "é"]);
   } finally {
     await sdb.close();
   }
 });
+
+for (const [columns, message] of [
+  [[], "at least one numeric scalar column"],
+  [["x", "X"], "duplicate input column"],
+  [["missing"], "could not find column"],
+  [["label"], "not numeric scalars"],
+  ["x", "numeric LIST or ARRAY column"],
+] as [string | string[], string][]) {
+  test(`hdbscan rejects invalid features with ${message}`, async () => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([
+        { x: 0, label: "a" },
+        { x: 1, label: "b" },
+        { x: 2, label: "c" },
+      ]);
+      await assertRejects(
+        () => table.hdbscan(columns, "cluster", { minClusterSize: 2, minSamples: 1 }).run(),
+        Error,
+        message,
+      );
+      expect(await scratchRelations(sdb)).toStrictEqual([]);
+    } finally {
+      await sdb.close();
+    }
+  });
+}
 
 test("hdbscan snapshots inputs, composes in the queue, and is exactly repeatable", async () => {
   const sdb = new SimpleDB();
@@ -877,37 +860,37 @@ for (const approximate of [false, true]) {
   });
 }
 
-test("hdbscan validates output identifiers before feature preparation", async () => {
-  const sdb = new SimpleDB();
-  try {
-    await sdb.customQuery("CREATE TABLE source AS SELECT NULL::DOUBLE[1] AS features");
-    const table = sdb.newTable("source");
-    const before = await table.getData();
-    for (const [name, options] of [
-      ["", {}],
-      ["bad\0name", {}],
-      ["cluster", { membershipScoreColumn: "" }],
-      ["cluster", { outlierScoreColumn: "bad\0name" }],
-    ] as const) {
-      await assertRejects(
-        () => table.hdbscan("features", name, options).run(),
-        Error,
-        "non-empty strings without null characters",
+for (const [name, options, message] of [
+  [
+    "cluster",
+    { membershipScoreColumn: "CLUSTER" },
+    'hdbscan() the column "cluster" already exists',
+  ],
+  [
+    "group",
+    { membershipScoreColumn: "score", outlierScoreColumn: "SCORE" },
+    'hdbscan() output columns "score" and "SCORE" refer to the same column',
+  ],
+  ["", {}, "invalid column name"],
+  ["bad\0name", {}, "invalid column name"],
+  ["group", { membershipScoreColumn: "" }, "invalid column name"],
+  ["group", { outlierScoreColumn: "bad\0name" }, "invalid column name"],
+  [undefined as never, {}, "newColumn must be a string"],
+] as const) {
+  test(`hdbscan validates ${JSON.stringify([name, options])} before feature preparation`, async () => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb.customQuery(
+        'CREATE TABLE source AS SELECT NULL::DOUBLE[1] AS features,42 AS "Cluster"',
       );
-      expect(await table.getData()).toStrictEqual(before);
+      const table = sdb.newTable("source");
+      await assertRejects(() => table.hdbscan("features", name, options).run(), Error, message);
       expect(await scratchRelations(sdb)).toStrictEqual([]);
+    } finally {
+      await sdb.close();
     }
-    await assertRejects(
-      () => table.hdbscan("features", undefined as never).run(),
-      Error,
-      "newColumn must be a string",
-    );
-    expect(await table.getData()).toStrictEqual(before);
-    expect(await scratchRelations(sdb)).toStrictEqual([]);
-  } finally {
-    await sdb.close();
-  }
-});
+  });
+}
 
 for (const approximate of [false, true]) {
   test(`hdbscan ${approximate ? "approximate" : "exact"} cosine preserves partitions and scores at extreme vector scales`, async () => {

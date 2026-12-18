@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import getCombinations from "../helpers/getCombinations.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
@@ -58,6 +59,7 @@ export default function correlations(
 
   queueOp(simpleTable, {
     kind: "fusable",
+    columnChanges: { keep: options.by ?? [] },
     method: "correlations()",
     parameters: { options },
     needsSchema: true,
@@ -79,9 +81,11 @@ function correlationsValues(combinations: [string, string][]): string[] {
 
 function getCorrelationsCombinations(
   types: TableSchema,
-  options: { x?: string; y?: string },
+  options: { x?: string; y?: string; by?: string | string[] },
   tableName: string,
 ): [string, string][] {
+  const by = options.by ? stringToArray(options.by) : [];
+  assertNewColumns({}, [...by, "x", "y", "corr"], "correlations()");
   const columns = validateNumericalAnalysis(types, options, "correlations()", tableName);
   let combinations: [string, string][] = [];
   if (options.x === undefined) {

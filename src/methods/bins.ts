@@ -1,3 +1,4 @@
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import assertNewColumns from "../helpers/assertNewColumns.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
@@ -15,22 +16,20 @@ export default function bins(
     startValue?: number;
   } = {},
 ) {
-  // This validation does not need the database, so it stays at call time.
   if (!Number.isFinite(interval) || interval <= 0) {
     throw new Error("bins() interval must be a finite number greater than 0.");
   }
   if (typeof startColumn !== "string" || typeof endColumn !== "string") {
     throw new Error("bins() requires start and end output column names.");
   }
-  if (startColumn.toLowerCase() === endColumn.toLowerCase()) {
-    throw new Error("bins() start and end output column names must be distinct.");
+  if (foldIdentifier(startColumn) === foldIdentifier(endColumn)) {
+    throw new Error(
+      `bins() start and end output column names must be distinct. Choose a different name for ${quoteIdentifier(endColumn)}.`,
+    );
   }
   if (options.startValue !== undefined && !Number.isFinite(options.startValue)) {
     throw new Error("bins() startValue must be a finite number.");
   }
-  // The intervals depend on the minimum and maximum values of the data, so
-  // bins can't be expressed as a single SELECT over its input: it executes
-  // as a barrier.
   options = structuredClone(options);
   queueOp(simpleTable, {
     kind: "barrier",
@@ -67,19 +66,9 @@ async function binsQuery(
   } = {},
 ) {
   const types = await SimpleTable.getTypes();
-  const existingColumns = Object.keys(types);
-  assertNewColumns(
-    types,
-    [startColumn, endColumn].map(
-      (column) =>
-        existingColumns.find((existing) => existing.toLowerCase() === column.toLowerCase()) ??
-        column,
-    ),
-    "bins()",
-  );
+  assertNewColumns(types, [startColumn, endColumn], "bins()");
 
-  // The minimum and maximum are computed in one scan instead of one
-  // getMin/getMax query each.
+  // Validate the data range before computing the bins.
   const minMax = await queryDB(
     SimpleTable,
     `SELECT MIN(${quoteIdentifier(column)}) AS "min", MAX(${quoteIdentifier(
@@ -113,35 +102,32 @@ async function binsQuery(
   if (typeof maxValue !== "number" || !Number.isFinite(maxValue)) {
     throw new Error(`maxValue of ${column} is not a finite number`);
   }
-  const starts: string[] = [];
-  const ends: string[] = [];
-  // Include the bin beginning at the maximum, even if floating-point division
-  // places an exact boundary slightly below its integer index.
   const lastBin = Math.ceil((maxValue - startValue) / interval);
   if (!Number.isSafeInteger(lastBin)) {
     throw new Error("bins() range contains too many intervals.");
   }
-  for (let i = 0; i <= lastBin; i++) {
-    // Let SQL evaluate the boundaries from numeric literals, avoiding repeated
-    // floating-point addition in JavaScript for fractional intervals.
-    // Decimal indices also prevent integer-only expressions from overflowing
-    // DuckDB's inferred INT32 type when an end exceeds that range.
-    const start = `(${startValue} + ${i}.0 * ${interval})`;
-    const end = `(${startValue} + ${i + 1}.0 * ${interval})`;
-    const condition = `WHEN ${quoteIdentifier(column)} >= ${start} AND ${quoteIdentifier(
-      column,
-    )} < ${end}`;
-    starts.push(`${condition} THEN ${start}`);
-    ends.push(`${condition} THEN ${end}`);
-  }
 
-  // Keep both outputs numeric, including fractional boundaries. Null source
-  // values match no interval and yield null in both output columns.
-  const query = `CREATE OR REPLACE TABLE ${quoteIdentifier(SimpleTable.name)} AS
-    SELECT *,
-      CAST(CASE ${starts.join("\n")} END AS DOUBLE) AS ${quoteIdentifier(startColumn)},
-      CAST(CASE ${ends.join("\n")} END AS DOUBLE) AS ${quoteIdentifier(endColumn)}
-    FROM ${quoteIdentifier(SimpleTable.name)}`;
+  const value = quoteIdentifier(column);
+  // Reuse the validated start column name for the temporary index.
+  const index = quoteIdentifier(startColumn);
+  const lower = `(${startValue} + ${index} * ${interval})`;
+  const upper = `(${startValue} + (${index} + 1) * ${interval})`;
 
-  return query;
+  // Estimate in DOUBLE to avoid integer overflow.
+  // Correct rounding errors such as FLOOR(0.3 / 0.1) returning 2.
+  return `CREATE OR REPLACE TABLE ${quoteIdentifier(SimpleTable.name)} AS
+    SELECT * EXCLUDE (${index}),
+      ${lower}::DOUBLE AS ${index},
+      ${upper}::DOUBLE AS ${quoteIdentifier(endColumn)}
+    FROM (
+      SELECT * REPLACE (CASE
+        WHEN ${value} < ${lower} THEN ${index} - 1
+        WHEN ${value} >= ${upper} THEN ${index} + 1
+        ELSE ${index}
+      END AS ${index})
+      FROM (
+        SELECT *, FLOOR((${value}::DOUBLE - (${startValue})) / ${interval})::DECIMAL(19, 0) AS ${index}
+        FROM ${quoteIdentifier(SimpleTable.name)}
+      )
+    )`;
 }

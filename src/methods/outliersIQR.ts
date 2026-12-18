@@ -1,3 +1,5 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import freshIdentifier from "../helpers/freshIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import queueOp from "../helpers/queueOp.ts";
 import stringToArray from "../helpers/stringToArray.ts";
@@ -16,8 +18,14 @@ export default function outliersIQR(
     kind: "fusable",
     method: "outliersIQR()",
     parameters: { column, newColumn, options },
-    needsSchema: false,
-    buildSelect: (input) => outliersIQRSelect(input, column, newColumn, options),
+    needsSchema: true,
+    buildSelect: (input, schema) => {
+      assertNewColumns(schema, [newColumn], "outliersIQR()");
+      const names = Object.keys(schema);
+      const q1 = quoteIdentifier(freshIdentifier(names, "_sda_q1"));
+      const q3 = quoteIdentifier(freshIdentifier(names, "_sda_q3"));
+      return outliersIQRSelect(input, column, newColumn, q1, q3, options);
+    },
   });
 }
 
@@ -25,6 +33,8 @@ function outliersIQRSelect(
   input: string,
   column: string,
   newColumn: string,
+  q1: string,
+  q3: string,
   options: {
     by?: string | string[];
   } = {},
@@ -40,16 +50,16 @@ function outliersIQRSelect(
 
   // q1/q3 are computed as window values (one pass) instead of a per-category
   // CTE joined back through a correlated subquery per row.
-  return `SELECT * EXCLUDE ("_sda_q1", "_sda_q3"), CASE
-        WHEN ${quoteIdentifier(column)} > "_sda_q3" + ("_sda_q3" - "_sda_q1") * 1.5
-          OR ${quoteIdentifier(column)} < "_sda_q1" - ("_sda_q3" - "_sda_q1") * 1.5
+  return `SELECT * EXCLUDE (${q1}, ${q3}), CASE
+        WHEN ${quoteIdentifier(column)} > ${q3} + (${q3} - ${q1}) * 1.5
+          OR ${quoteIdentifier(column)} < ${q1} - (${q3} - ${q1}) * 1.5
         THEN TRUE
         ELSE FALSE
     END AS ${quoteIdentifier(newColumn)}
     FROM (
         SELECT *,
-            ${quantile(0.25)} AS "_sda_q1",
-            ${quantile(0.75)} AS "_sda_q3"
+            ${quantile(0.25)} AS ${q1},
+            ${quantile(0.75)} AS ${q3}
         FROM ${input}
     ) "_sda"`;
 }

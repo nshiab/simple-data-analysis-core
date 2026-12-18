@@ -1,7 +1,6 @@
 import type SimpleTable from "../class/SimpleTable.ts";
 import computeCovariance from "../helpers/computeCovariance.ts";
 import computeMahalanobisDistances from "../helpers/computeMahalanobisDistances.ts";
-import foldIdentifier from "../helpers/foldIdentifier.ts";
 import prepareNumericFeatures from "../helpers/prepareNumericFeatures.ts";
 import publishPreparedColumns from "../helpers/publishPreparedColumns.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -78,35 +77,15 @@ async function execute(
   newColumn: string,
   options: Options,
 ): Promise<void> {
-  const sourceColumns = Object.keys(await table.getTypes());
   const scoreColumn =
     options.similarityColumn === true
       ? "similarity"
       : options.similarityColumn === false
         ? undefined
         : options.similarityColumn;
-  const outputNames = scoreColumn === undefined ? [newColumn] : [newColumn, scoreColumn];
-  const seen = new Set<string>();
-  for (const name of outputNames) {
-    if (typeof name !== "string" || name.length === 0 || name.includes("\0")) {
-      throw new Error(
-        "similarityMahalanobis() output column names must be nonempty strings without null characters.",
-      );
-    }
-    const folded = foldIdentifier(name);
-    if (seen.has(folded)) {
-      throw new Error(
-        "similarityMahalanobis() distance and similarity score columns must have different names (case-insensitive).",
-      );
-    }
-    seen.add(folded);
-    if (sourceColumns.some((column) => foldIdentifier(column) === folded)) {
-      throw new Error(
-        `similarityMahalanobis() cannot create ${quoteIdentifier(
-          name,
-        )} because that column already exists. Remove it first or choose a different name.`,
-      );
-    }
+  const outputColumns = scoreColumn === undefined ? [newColumn] : [newColumn, scoreColumn];
+  if (outputColumns.some((name) => typeof name !== "string")) {
+    throw new Error("similarityMahalanobis() output column names must be strings.");
   }
 
   const prepared = await prepareNumericFeatures(
@@ -114,7 +93,7 @@ async function execute(
     typeof columns === "string"
       ? { kind: "vector", column: columns }
       : { kind: "scalars", columns },
-    { method: "similarityMahalanobis()" },
+    { method: "similarityMahalanobis()", outputColumns },
   );
   try {
     if (referencePoint.length !== prepared.dimensions) {

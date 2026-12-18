@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import findGeoColumn from "../helpers/findGeoColumn.ts";
 import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
@@ -52,6 +53,7 @@ export default function aggregateGeo(
 
   queueOp(simpleTable, {
     kind: "fusable",
+    columnChanges: { keep: options.by ?? [] },
     method: "aggregateGeo()",
     parameters: { method, options },
     needsSchema: true,
@@ -77,6 +79,7 @@ function aggregateGeoSelect(
 ) {
   const categoriesOptions = options.by ?? [];
   const by = stringToArray(categoriesOptions);
+  assertNewColumns({}, [...by, column], "aggregateGeo()");
 
   let query = `SELECT${
     by.length > 0 ? ` ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")},` : ""

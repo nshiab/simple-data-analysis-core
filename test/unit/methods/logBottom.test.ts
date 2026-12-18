@@ -30,7 +30,7 @@ test("logBottom preserves nested digits and timestamps with original ordering", 
   const lines: string[] = [];
   try {
     await sdb.customQuery(
-      `CREATE TABLE bottom_display AS SELECT i::INTEGER AS id,
+      `CREATE TABLE bottom_display AS SELECT i::INTEGER AS id, (9-i) AS rowNumberForGetBottom,
       [9007199254740993::BIGINT, NULL] AS items,
       TIMESTAMP '2025-01-01 00:00:00.123456' AS ts FROM range(3) t(i)`,
     );
@@ -42,6 +42,7 @@ test("logBottom preserves nested digits and timestamps with original ordering", 
       lines.length = 0;
       await table.logBottom(2, { originalOrder });
       const output = lines.join("\n");
+      expect(output).toContain("rowNumberForGetBottom");
       expect(output.includes('["9007199254740993",null]')).toStrictEqual(true);
       expect(output.includes("2025-01-01 00:00:00.123456")).toStrictEqual(true);
       expect(output.indexOf("\x1b[33m1") < output.indexOf("\x1b[33m2")).toStrictEqual(

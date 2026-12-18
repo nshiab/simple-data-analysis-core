@@ -73,6 +73,27 @@ test("normalizeVector scales dimensions across rows and preserves ARRAY/LIST sou
   }
 });
 
+test.each([
+  ["features", "value"],
+  ["Value", "ordinal"],
+  ["ORDINAL", "value"],
+])("normalizeVector scales %s and preserves %s despite internal names", async (vector, other) => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { [vector]: [1, 4], [other]: 42 },
+      { [vector]: [3, 2], [other]: 17 },
+    ];
+    const table = sdb.newTable().loadArray(rows, { columnTypes: { [vector]: "FLOAT[2]" } });
+    expect(await table.normalizeVector(vector, "scaled").getData()).toStrictEqual([
+      { ...rows[0], scaled: [0, 1] },
+      { ...rows[1], scaled: [1, 0] },
+    ]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("normalizeVector handles negative, one-dimensional, duplicate, and extreme finite values", async () => {
   const sdb = new SimpleDB();
   try {
@@ -100,7 +121,7 @@ test("normalizeVector handles negative, one-dimensional, duplicate, and extreme 
   }
 });
 
-test("normalizeVector preserves typed payloads and intentionally replaces the source type", async () => {
+test("normalizeVector preserves typed payloads and source type", async () => {
   const sdb = new SimpleDB();
   try {
     await sdb.customQuery(`CREATE TABLE source AS SELECT * FROM (VALUES
@@ -120,13 +141,9 @@ test("normalizeVector preserves typed payloads and intentionally replaces the so
       )
     ).getRowsJS();
 
-    await table.normalizeVector("feature", "FEATURE").run();
+    await table.normalizeVector("feature", "scaled").run();
     const typesAfter = await table.getTypes();
-    expect(Object.keys(typesAfter)).toStrictEqual(Object.keys(typesBefore));
-    expect(typesAfter.Feature).toStrictEqual("DOUBLE[2]");
-    for (const [name, type] of Object.entries(typesBefore)) {
-      if (name !== "Feature") expect(typesAfter[name]).toStrictEqual(type);
-    }
+    expect(typesAfter).toStrictEqual({ ...typesBefore, scaled: "DOUBLE[2]" });
     expect(
       (
         await sdb.connection!.runAndReadAll(
@@ -135,7 +152,7 @@ test("normalizeVector preserves typed payloads and intentionally replaces the so
         )
       ).getRowsJS(),
     ).toStrictEqual(payloadBefore);
-    expect((await table.getData()).map((row) => row.Feature)).toStrictEqual([
+    expect((await table.getData()).map((row) => row.scaled)).toStrictEqual([
       [0, 0],
       [1, 1],
     ]);
@@ -176,7 +193,7 @@ test("normalizeVector rejects destination collisions before preparing vector val
     await assertRejects(
       () => table.normalizeVector("features", "EXISTING").run(),
       Error,
-      "column already exists",
+      "already exists",
     );
     expect(await table.getData()).toStrictEqual(before);
     expect(await scratchRelations(sdb)).toStrictEqual([]);
@@ -199,11 +216,7 @@ test("normalizeVector follows ASCII identifier matching while keeping Unicode na
       [0, 0],
       [1, 1],
     ]);
-    await assertRejects(
-      () => table.normalizeVector("Ä", "ä").run(),
-      Error,
-      "column already exists",
-    );
+    await assertRejects(() => table.normalizeVector("Ä", "ä").run(), Error, "already exists");
     expect(await scratchRelations(sdb)).toStrictEqual([]);
   } finally {
     await sdb.close();
@@ -304,7 +317,7 @@ test("normalizeVector rejects invalid inputs and constant dimensions without cha
     const table = sdb.newTable("source");
     const before = await table.getData();
     const error = await assertRejects(
-      () => table.normalizeVector("features", "features").run(),
+      () => table.normalizeVector("features", "scaled").run(),
       Error,
       "constant dimensions 1, 3",
     );
@@ -422,38 +435,36 @@ test("normalizeVector preserves file-backed indexes and selects the temporary so
   }
 });
 
-test("normalizeVector reports publication failures and cleans scratch in new and overwrite modes", async () => {
-  for (const destination of ["scaled", "features"]) {
-    const sdb = new SimpleDB();
-    try {
-      await sdb.customQuery(`CREATE TABLE source AS SELECT * FROM (VALUES
+test("normalizeVector reports publication failures and cleans scratch", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(`CREATE TABLE source AS SELECT * FROM (VALUES
         (1, [10,100]::INTEGER[2]),
         (2, [20,200]::INTEGER[2])
       ) rows(id,features);
       CREATE UNIQUE INDEX source_id ON source(id)`);
-      const table = sdb.newTable("source");
-      const original = table.runQuery;
-      table.runQuery = async (...args) => {
-        const result = await original(...args);
-        if (args[3]?.method === "normalizeVector()") {
-          throw new Error("Simulated publication failure");
-        }
-        return result;
-      };
-      await assertRejects(
-        () => table.normalizeVector("features", destination).run(),
-        Error,
-        "Simulated publication failure",
-      );
-      table.runQuery = original;
-      expect(await scratchRelations(sdb)).toStrictEqual([]);
-    } finally {
-      await sdb.close();
-    }
+    const table = sdb.newTable("source");
+    const original = table.runQuery;
+    table.runQuery = async (...args) => {
+      const result = await original(...args);
+      if (args[3]?.method === "normalizeVector()") {
+        throw new Error("Simulated publication failure");
+      }
+      return result;
+    };
+    await assertRejects(
+      () => table.normalizeVector("features", "scaled").run(),
+      Error,
+      "Simulated publication failure",
+    );
+    table.runQuery = original;
+    expect(await scratchRelations(sdb)).toStrictEqual([]);
+  } finally {
+    await sdb.close();
   }
 });
 
-test("normalizeVector reports an HNSW index incompatible with DOUBLE output vectors", async () => {
+test("normalizeVector rejects overwriting an indexed source before preparing results", async () => {
   const sdb = new SimpleDB();
   try {
     const table = sdb.newTable("source").loadArray(
@@ -469,7 +480,7 @@ test("normalizeVector reports an HNSW index incompatible with DOUBLE output vect
     await assertRejects(
       () => table.normalizeVector("features", "features").run(),
       Error,
-      "could not restore an existing DuckDB index",
+      'normalizeVector() the column "features" already exists',
     );
     expect(await scratchRelations(sdb)).toStrictEqual([]);
   } finally {
@@ -508,13 +519,14 @@ test("normalizeVector rowL2 preserves direction, zero vectors, source types, and
     // Removing every other row must not change this row's normalized vector.
     await table
       .filter("id = 1")
-      .normalizeVector("features", "FEATURES", {
+      .removeColumns("unit")
+      .normalizeVector("features", "unit", {
         normalization: "rowL2",
       })
       .run();
-    assertVectorAlmostEquals((await table.getData())[0].features, expected[1]);
+    assertVectorAlmostEquals((await table.getData())[0].unit, expected[1]);
     expect(Object.keys(await table.getTypes())).toStrictEqual(["id", "features", "unit"]);
-    expect((await table.getTypes()).features).toStrictEqual("DOUBLE[3]");
+    expect((await table.getTypes()).features).toStrictEqual("INTEGER[]");
     expect(await scratchRelations(sdb)).toStrictEqual([]);
   } finally {
     await sdb.close();

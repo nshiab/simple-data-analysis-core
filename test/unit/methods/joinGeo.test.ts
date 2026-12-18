@@ -289,7 +289,7 @@ test("should throw when the generated right geometry name already exists", async
   const sdb = new SimpleDB();
   const prov = sdb.newTable("prov");
   prov.loadGeoData("test/geodata/files/CanadianProvincesAndTerritories.json");
-  prov.addColumn("geomPoly", "string", "'collision'");
+  prov.addColumn("GEOMPOLY", "string", "'collision'");
   const poly = sdb.newTable("poly");
   poly.loadGeoData("test/geodata/files/polygons.geojson");
 
@@ -298,7 +298,7 @@ test("should throw when the generated right geometry name already exists", async
   await assertRejects(
     () => prov.getColumns(),
     Error,
-    'Cannot name the right geometry column "geomPoly" because a column with that name already exists. Rename the existing "geomPoly" column before calling joinGeo(), or call joinGeo() with { excludeRightGeometry: true }.',
+    'joinGeo() output columns "GEOMPOLY" and "geomPoly" refer to the same column',
   );
   await sdb.close();
 });
@@ -573,4 +573,34 @@ test("should fuse spatial joins with downstream projection, filtering, and aggre
   } finally {
     await sdb.close();
   }
+});
+
+test("joinGeo() checks only retained fields when excluding geometry", async () => {
+  const sdb = new SimpleDB();
+  const left = sdb
+    .newTable()
+    .loadArray([{ lat: 1, lon: 2 }])
+    .createPoints("lat", "lon", "point");
+  const right = sdb
+    .newTable()
+    .loadArray([{ x: 2, y: 1, POINT: "original" }])
+    .createPoints("y", "x", "geom");
+  const result = left.joinGeo(right, "intersect", { excludeLeftGeometry: true });
+  expect(await result.getValues("POINT")).toStrictEqual(["original"]);
+  await sdb.close();
+});
+
+test("joinGeo() suffixes a right geometry whose name differs only by ASCII case", async () => {
+  const sdb = new SimpleDB();
+  const left = sdb
+    .newTable("left")
+    .loadArray([{ lat: 1, lon: 2 }])
+    .createPoints("lat", "lon", "geom");
+  const right = sdb
+    .newTable("cities")
+    .loadArray([{ x: 2, y: 1 }])
+    .createPoints("y", "x", "GEOM");
+  const result = left.joinGeo(right, "intersect");
+  expect(await result.getColumns()).toStrictEqual(["lat", "lon", "geom", "x", "y", "GEOMCities"]);
+  await sdb.close();
 });

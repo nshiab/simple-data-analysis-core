@@ -1,6 +1,6 @@
 {
   "name": "@nshiab/simple-data-analysis-core",
-  "version": "2.1.30",
+  "version": "2.1.38",
   "description": "Lightweight DuckDB-powered TypeScript library for tabular, SQL, CSV, Parquet, and geospatial data analysis on Node.js.",
   "keywords": [
     "csv",
@@ -59,13 +59,13 @@
     "@duckdb/node-api": "2.0.1-r.1"
   },
   "devDependencies": {
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "typedoc": "0.28.20",
     "typedoc-github-theme": "0.4.0",
     "typedoc-plugin-llms-txt": "0.1.2",
     "typedoc-plugin-markdown": "4.14.1",
     "typescript": "6.0.3",
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.11.0"
   },
   "engines": {
     "node": ">=24.21.0"

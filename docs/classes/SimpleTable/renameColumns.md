@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.38**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **renameColumns**(`names`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:2419](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L2419)
+Defined in: [src/class/SimpleTable.ts:2419](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L2419)
 
 Renames one or more columns in the table. Throws if a source column does
 not exist, so a typo fails loudly instead of being silently ignored.
@@ -29,7 +29,7 @@ Configuration options.
 
 `boolean`
 
-Whether to verify the source columns exist before renaming. Defaults to `true`. Set to `false` to skip the check and its schema lookup when you know the columns exist and are renaming across many tables where the extra round-trip adds up.
+Set to `false` to ignore missing source columns. Defaults to `true`.
 
 ## Returns
 
@@ -50,6 +50,6 @@ await table.renameColumns({ "product_id": "productId" }).log();
 ```
 
 ```ts
-// Skip the existence check when renaming across many tables
+// Ignore missing source columns
 await table.renameColumns({ "product_id": "productId" }, { strict: false }).log();
 ```

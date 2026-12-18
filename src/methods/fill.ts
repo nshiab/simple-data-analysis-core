@@ -1,3 +1,4 @@
+import orderedTableSource from "../helpers/orderedTableSource.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import mergeOptions from "../helpers/mergeOptions.ts";
 import queryDB from "../helpers/queryDB.ts";
@@ -19,8 +20,7 @@ export default function fill(
     throw new Error(`interpolate cannot be false when interpolateBy is set.`);
   }
 
-  // The fill order is based on rowid, which only exists on the materialized
-  // table: it executes as a barrier.
+  // Materialize prior steps before reading the input row order.
   columns = Array.isArray(columns) ? [...columns] : columns;
   options = structuredClone(options);
   queueOp(simpleTable, {
@@ -43,54 +43,35 @@ async function executeFill(
   const by = options.by ? stringToArray(options.by) : [];
 
   const cols = stringToArray(columns);
-  const excludeList = cols.map((col) => `${quoteIdentifier(col)}`).join(", ");
-  let selectList: string;
-
-  if (options.interpolate || options.interpolateBy) {
-    // Use interpolateBy for the window function's ORDER BY (correct
-    // interpolation math), but always order the final output by rowid to
-    // preserve input row order.
-    const windowOrder = options.interpolateBy
-      ? `${quoteIdentifier(options.interpolateBy)}`
-      : "rowid";
-    const overClause =
-      by.length > 0 ? `(PARTITION BY ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")})` : `()`;
-    selectList = cols
-      .map(
-        (col) =>
-          `fill(${quoteIdentifier(
-            col,
-          )} ORDER BY ${windowOrder}) OVER ${overClause} as ${quoteIdentifier(col)}`,
-      )
-      .join(", ");
-  } else if (by.length > 0) {
-    const partition = `PARTITION BY ${by.map((d) => `${quoteIdentifier(d)}`).join(", ")}`;
-    selectList = cols
-      .map(
-        (col) =>
-          `COALESCE(${quoteIdentifier(col)}, LAG(${quoteIdentifier(
-            col,
-          )} IGNORE NULLS) OVER(${partition} ORDER BY rowid)) as ${quoteIdentifier(col)}`,
-      )
-      .join(", ");
-  } else {
-    selectList = cols
-      .map(
-        (col) =>
-          `COALESCE(${quoteIdentifier(col)}, LAG(${quoteIdentifier(
-            col,
-          )} IGNORE NULLS) OVER(ORDER BY rowid)) as ${quoteIdentifier(col)}`,
-      )
-      .join(", ");
-  }
+  const { from, order, projection } = orderedTableSource(
+    simpleTable.name,
+    [
+      ...(await simpleTable.getColumns()),
+      ...cols,
+      ...by,
+      ...(options.interpolateBy ? [options.interpolateBy] : []),
+    ],
+    cols,
+  );
+  const partition = by.length ? `PARTITION BY ${by.map(quoteIdentifier).join(", ")}` : "";
+  // An explicit interpolation axis affects the calculation only. The result
+  // always follows the input row order.
+  const windowOrder = options.interpolateBy ? quoteIdentifier(options.interpolateBy) : order;
+  const selectList = cols
+    .map((column) => {
+      const col = quoteIdentifier(column);
+      const expression =
+        options.interpolate || options.interpolateBy
+          ? `fill(${col} ORDER BY ${windowOrder}) OVER (${partition})`
+          : `COALESCE(${col}, LAG(${col} IGNORE NULLS) OVER (${partition} ORDER BY ${order}))`;
+      return `${expression} AS ${col}`;
+    })
+    .join(", ");
 
   await queryDB(
     simpleTable,
-    `CREATE OR REPLACE TABLE ${quoteIdentifier(
-      simpleTable.name,
-    )} AS SELECT * EXCLUDE(${excludeList}), ${selectList} FROM ${quoteIdentifier(
-      simpleTable.name,
-    )} ORDER BY rowid;`,
+    `CREATE OR REPLACE TABLE ${quoteIdentifier(simpleTable.name)} AS
+     SELECT ${projection}, ${selectList} FROM ${from} ORDER BY ${order};`,
     mergeOptions(simpleTable, {
       table: simpleTable.name,
       method: "fill()",

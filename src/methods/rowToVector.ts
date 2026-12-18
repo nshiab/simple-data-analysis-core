@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import foldIdentifier from "../helpers/foldIdentifier.ts";
 import { isNumericScalarType } from "../helpers/prepareNumericFeatures.ts";
@@ -61,16 +62,7 @@ function resolveElementType(
   newColumn: string,
   options: { type?: "float" | "double" },
 ): string {
-  const existingOutput = Object.keys(schema).find(
-    (column) => foldIdentifier(column) === foldIdentifier(newColumn),
-  );
-  if (existingOutput !== undefined) {
-    throw new Error(
-      `rowToVector() the column ${quoteIdentifier(
-        newColumn,
-      )} already exists. Remove it first or choose a different name for the new column.`,
-    );
-  }
+  assertNewColumns(schema, [newColumn], "rowToVector()");
   const resolved = resolveColumns(schema, columns);
   const nonNumeric = resolved.filter((column) => !isNumericScalarType(schema[column]));
   if (nonNumeric.length > 0) {

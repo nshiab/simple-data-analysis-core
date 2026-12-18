@@ -813,32 +813,33 @@ test("explicit persistent overwrite replaces existing contents", async () => {
   });
 });
 
-test("persistent VSS indexes retain definitions and physical indexes after reopening", async () => {
+test("persistent VSS indexes survive reopening with different table and column casing", async () => {
   await withDbFiles(async ({ directory, db }) => {
     const file = join(directory, "vectors.db");
     const first = db({ file });
-    const table = first
-      .newTable("vectors")
-      .loadArray(
-        [
-          {
-            id: 1,
-            embedding: [0.1, 0.2, 0.3].map(Math.fround),
-          },
-        ],
-        { columnTypes: { embedding: "FLOAT[3]" } },
-      )
-      .createVssIndex("embedding", { M: 8 });
+    const table = first.newTable("vectors");
+    await first.customQuery(`CREATE TABLE "Vectors" AS SELECT
+      [0.1, 0.2, 0.3]::FLOAT[3] AS embedding, [1, 0]::FLOAT[2] AS title`);
+    table.createVssIndex("embedding", { M: 8 }).createVssIndex("title", { M: 16, efSearch: 64 });
     await first.close();
     const second = db({ file, readOnly: true });
-    const restored = await second.getTable("vectors");
+    const restored = await second.getTable("Vectors");
+    expect(table.indexes).toHaveLength(2);
     expect(restored.indexes).toStrictEqual(table.indexes);
+    // The read-only connection can reuse the persisted indexes but cannot rebuild them.
+    await restored.createVssIndex("TITLE").createVssIndex("embedding").run();
     expect(await restored.getRowCount()).toStrictEqual(1);
     expect(
-      await second.customQuery("SELECT index_name FROM duckdb_indexes();", {
-        returnData: true,
-      }),
-    ).toStrictEqual([{ index_name: table.indexes[0].name }]);
+      await second.customQuery(
+        "SELECT index_name, expressions FROM duckdb_indexes() ORDER BY expressions;",
+        {
+          returnData: true,
+        },
+      ),
+    ).toStrictEqual([
+      { index_name: table.indexes[0].name, expressions: "[embedding]" },
+      { index_name: table.indexes[1].name, expressions: "[title]" },
+    ]);
   });
 });
 

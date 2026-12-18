@@ -84,9 +84,9 @@ memory. Raw measurements are retained in `benchmarks/.work/observations.csv`.
 
 <!-- benchmark-results:start -->
 
-**Tabular versions:** @duckdb/node-api 1.5.6-r.1; DuckDB v1.5.6 (Node.js 24.21.0); SDA-core 2.1.13 (Node.js 24.21.0); pandas 3.0.5 (Python 3.14.7); tidyverse 2.0.0 (R 4.6.1).
+**Tabular versions:** @duckdb/node-api 2.0.1-r.1; DuckDB v2.0.1 (Node.js 26.15.0); SDA-core 2.1.34 (Node.js 26.15.0); pandas 3.1.2 (Python 3.15.3); tidyverse 2.0.0 (R 4.6.2).
 
-**Spatial versions:** @duckdb/node-api 1.5.6-r.1; DuckDB v1.5.6 (Node.js 24.21.0); SDA-core 2.1.13 (Node.js 24.21.0); GeoPandas 1.1.4 (Python 3.14.7); sf 1.1.2 (R 4.6.1).
+**Spatial versions:** @duckdb/node-api 2.0.1-r.1; DuckDB v2.0.1 (Node.js 26.15.0); SDA-core 2.1.34 (Node.js 26.15.0); GeoPandas 1.2.1 (Python 3.15.3); sf 1.1.4 (R 4.6.2).
 
 ### Tabular workload
 
@@ -97,10 +97,10 @@ and export the sorted results.
 
 | Library   |  Mean duration | Duration difference | Mean peak memory | Memory difference |
 | --------- | -------------: | ------------------: | ---------------: | ----------------: |
-| DuckDB    |  1.16 ± 0.02 s |              -12.8% |        2,430 MiB |             -1.1% |
-| SDA-core  |  1.33 ± 0.01 s |            baseline |        2,457 MiB |          baseline |
-| pandas    | 27.98 ± 0.04 s |            +2002.1% |        4,699 MiB |            +91.2% |
-| tidyverse | 78.60 ± 0.46 s |            +5804.3% |        8,178 MiB |           +232.8% |
+| DuckDB    |  1.03 ± 0.02 s |              -11.6% |        2,539 MiB |             -3.1% |
+| SDA-core  |  1.17 ± 0.01 s |            baseline |        2,621 MiB |          baseline |
+| pandas    | 21.90 ± 0.09 s |            +1771.1% |        3,873 MiB |            +47.8% |
+| tidyverse | 78.38 ± 0.29 s |            +6595.9% |        8,178 MiB |           +212.0% |
 
 ### Spatial workload
 
@@ -112,10 +112,10 @@ results.
 
 | Library   | Mean duration | Duration difference | Mean peak memory | Memory difference |
 | --------- | ------------: | ------------------: | ---------------: | ----------------: |
-| DuckDB    | 0.72 ± 0.01 s |              -11.8% |          285 MiB |             -9.9% |
-| SDA-core  | 0.81 ± 0.00 s |            baseline |          316 MiB |          baseline |
-| GeoPandas | 1.11 ± 0.00 s |              +36.3% |          292 MiB |             -7.7% |
-| sf        | 1.58 ± 0.01 s |              +94.4% |          489 MiB |            +54.8% |
+| DuckDB    | 0.69 ± 0.02 s |              -12.6% |          307 MiB |             -3.9% |
+| SDA-core  | 0.79 ± 0.01 s |            baseline |          319 MiB |          baseline |
+| GeoPandas | 0.82 ± 0.00 s |               +3.6% |          233 MiB |            -26.9% |
+| sf        | 1.61 ± 0.00 s |             +104.2% |          497 MiB |            +55.7% |
 
 <!-- benchmark-results:end -->
 
@@ -134,8 +134,8 @@ setup, warm-up, the measured operation, and validation.
 
 | Operation        |      Rows | Batch size | Implementation | Mean duration ± SD | Mean peak process memory |
 | ---------------- | --------: | ---------: | -------------- | -----------------: | -----------------------: |
-| Join → aggregate | 1,000,000 |          — | Core           |    11.54 ± 0.03 ms |                174.4 MiB |
-| Join → aggregate | 1,000,000 |          — | DuckDB         |    10.59 ± 0.06 ms |                168.0 MiB |
+| Join → aggregate | 1,000,000 |          — | Core           |     8.70 ± 0.04 ms |                164.2 MiB |
+| Join → aggregate | 1,000,000 |          — | DuckDB         |     7.68 ± 0.05 ms |                163.4 MiB |
 
 #### JavaScript data transfer
 
@@ -145,14 +145,14 @@ increment, including Core's staging and table replacement.
 
 | Operation      |    Rows | Batch size | Implementation | Mean duration ± SD | Mean peak process memory |
 | -------------- | ------: | ---------: | -------------- | -----------------: | -----------------------: |
-| loadArray()    | 100,000 |          — | Core           |     8.63 ± 0.04 ms |                355.8 MiB |
-| loadArray()    | 100,000 |          — | DuckDB         |    16.28 ± 0.16 ms |                282.4 MiB |
-| getData()      | 100,000 |          — | Core           |    10.14 ± 0.04 ms |                302.2 MiB |
-| getData()      | 100,000 |          — | DuckDB         |    12.05 ± 0.16 ms |                289.2 MiB |
-| updateWithJS() | 100,000 |       1000 | Core           |    60.85 ± 0.19 ms |                306.5 MiB |
-| updateWithJS() | 100,000 |       1000 | DuckDB         |    52.77 ± 0.37 ms |                314.1 MiB |
-| updateWithJS() | 100,000 |      10000 | Core           |    35.22 ± 1.31 ms |                323.8 MiB |
-| updateWithJS() | 100,000 |      10000 | DuckDB         |    34.60 ± 1.68 ms |                334.7 MiB |
+| loadArray()    | 100,000 |          — | Core           |     9.35 ± 0.10 ms |                290.1 MiB |
+| loadArray()    | 100,000 |          — | DuckDB         |    15.62 ± 0.16 ms |                228.8 MiB |
+| getData()      | 100,000 |          — | Core           |     8.39 ± 0.08 ms |                238.6 MiB |
+| getData()      | 100,000 |          — | DuckDB         |    11.81 ± 1.04 ms |                240.1 MiB |
+| updateWithJS() | 100,000 |       1000 | Core           |    76.48 ± 0.33 ms |                264.2 MiB |
+| updateWithJS() | 100,000 |       1000 | DuckDB         |    62.90 ± 2.85 ms |                238.5 MiB |
+| updateWithJS() | 100,000 |      10000 | Core           |    31.82 ± 0.33 ms |                261.1 MiB |
+| updateWithJS() | 100,000 |      10000 | DuckDB         |    36.10 ± 0.81 ms |                260.9 MiB |
 
 #### JavaScript geometry updates
 
@@ -165,14 +165,14 @@ omitted here to keep the table concise.
 
 | Operation                 |    Rows | Batch size | Implementation | Mean duration ± SD | Mean peak process memory |
 | ------------------------- | ------: | ---------: | -------------- | -----------------: | -----------------------: |
-| Points: geometry update   | 100,000 |          — | Core           |   174.87 ± 0.50 ms |                469.9 MiB |
-| Points: geometry update   | 100,000 |          — | DuckDB         |   172.13 ± 1.32 ms |                537.3 MiB |
-| Points: geometry update   | 100,000 |       1000 | Core           |   245.27 ± 4.96 ms |                298.3 MiB |
-| Points: geometry update   | 100,000 |       1000 | DuckDB         |   206.80 ± 1.60 ms |                272.4 MiB |
-| Polygons: geometry update |   1,000 |          — | Core           |   549.70 ± 0.67 ms |               1067.7 MiB |
-| Polygons: geometry update |   1,000 |          — | DuckDB         |   555.25 ± 4.17 ms |               1103.9 MiB |
-| Polygons: geometry update |   1,000 |        100 | Core           |   549.62 ± 2.49 ms |                786.0 MiB |
-| Polygons: geometry update |   1,000 |        100 | DuckDB         |   552.29 ± 0.43 ms |                881.3 MiB |
+| Points: geometry update   | 100,000 |          — | Core           |   186.51 ± 1.66 ms |                421.5 MiB |
+| Points: geometry update   | 100,000 |          — | DuckDB         |   184.85 ± 0.99 ms |                440.0 MiB |
+| Points: geometry update   | 100,000 |       1000 | Core           |   276.98 ± 1.37 ms |                295.3 MiB |
+| Points: geometry update   | 100,000 |       1000 | DuckDB         |   229.85 ± 3.15 ms |                277.1 MiB |
+| Polygons: geometry update |   1,000 |          — | Core           |   436.02 ± 2.63 ms |                962.5 MiB |
+| Polygons: geometry update |   1,000 |          — | DuckDB         |   440.69 ± 1.14 ms |               1018.6 MiB |
+| Polygons: geometry update |   1,000 |        100 | Core           |   449.62 ± 0.03 ms |                721.7 MiB |
+| Polygons: geometry update |   1,000 |        100 | DuckDB         |   450.66 ± 0.97 ms |                744.0 MiB |
 
 <!-- benchmark-operations:end -->
 

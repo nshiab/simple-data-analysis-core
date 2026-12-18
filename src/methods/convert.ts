@@ -38,6 +38,7 @@ export default function convert(
   queueOp(simpleTable, {
     kind: "fusable",
     method: "convert()",
+    columnChanges: { convert: types },
     parameters: { types, options },
     needsSchema: true,
     needsSpatial: Object.values(types).some((type) => type.toLowerCase().startsWith("geometry")),

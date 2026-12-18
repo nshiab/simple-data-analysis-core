@@ -43,7 +43,7 @@ test("should create points", async () => {
   await sdb.close();
 });
 
-test("createPoints() should overwrite existing column", async () => {
+test("createPoints() should reject overwriting an existing column", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadArray([
@@ -52,13 +52,7 @@ test("createPoints() should overwrite existing column", async () => {
   ]);
 
   table.createPoints("lat", "lon", "geom");
-
-  const types = await table.getTypes();
-  expect(types).toStrictEqual({
-    lat: "DOUBLE",
-    lon: "DOUBLE",
-    geom: "GEOMETRY('EPSG:4326')",
-  });
+  await expect(table.run()).rejects.toThrow('createPoints() the column "geom" already exists');
 
   await sdb.close();
 });

@@ -146,17 +146,17 @@ test("can choose the JSON object shape for null and empty inputs", async () => {
       AS rows(id, snapshot)`);
     const table = sdb
       .newTable("snapshots")
-      .unnest("snapshot", { valueColumn: "snapshot", keepEmpty: true })
+      .unnest("snapshot", { valueColumn: "reading", keepEmpty: true })
       .sort({ id: "asc" });
     expect(await table.getTypes()).toStrictEqual({
       id: "INTEGER",
       key: "VARCHAR",
-      snapshot: "JSON",
+      reading: "JSON",
     });
     expect(await table.getData()).toStrictEqual([
-      { id: 1, key: null, snapshot: null },
-      { id: 2, key: null, snapshot: null },
-      { id: 3, key: null, snapshot: null },
+      { id: 1, key: null, reading: null },
+      { id: 2, key: null, reading: null },
+      { id: 3, key: null, reading: null },
     ]);
   } finally {
     await sdb.close();
@@ -378,3 +378,24 @@ test("rejects output names that would collide with another column", async () => 
     await sdb.close();
   }
 });
+
+test.each([
+  [{ keyColumn: "Snapshot" }, 'unnest() the column "Snapshot" already exists'],
+  [{ valueColumn: "snapshot" }, 'unnest() the column "snapshot" already exists'],
+  [
+    { keyColumn: "name", valueColumn: "NAME" },
+    'unnest() output columns "name" and "NAME" refer to the same column',
+  ],
+] as const)(
+  "rejects colliding JSON object outputs on an empty table (%j)",
+  async (options, message) => {
+    const sdb = new SimpleDB();
+    try {
+      await sdb.customQuery("CREATE TABLE snapshots (snapshot JSON)");
+      const table = sdb.newTable("snapshots");
+      await expect(table.unnest("snapshot", options).run()).rejects.toThrow(message);
+    } finally {
+      await sdb.close();
+    }
+  },
+);

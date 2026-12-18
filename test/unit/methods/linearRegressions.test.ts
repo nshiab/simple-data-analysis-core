@@ -267,3 +267,20 @@ test("should return the slope, yIntercept and coefficient of determination for t
 
   await sdb.close();
 });
+
+test.each([true, false])(
+  "rejects conflicting grouping names before looking for numeric pairs (outputTable: %s)",
+  async (outputTable) => {
+    const sdb = new SimpleDB();
+    try {
+      const table = sdb.newTable().loadArray([{ YINTERCEPT: "A" }]);
+      await expect(
+        table.linearRegressions({ by: "YINTERCEPT", outputTable }).run(),
+      ).rejects.toThrow(
+        'linearRegressions() output columns "YINTERCEPT" and "yIntercept" refer to the same column',
+      );
+    } finally {
+      await sdb.close();
+    }
+  },
+);

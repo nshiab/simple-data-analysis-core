@@ -1,6 +1,7 @@
 import { test, expect } from "vite-plus/test";
 
 import SimpleDB from "../../../src/class/SimpleDB.ts";
+import type SimpleTable from "../../../src/class/SimpleTable.ts";
 
 test("should summarize every column of a mixed table into a new table", async () => {
   const sdb = new SimpleDB();
@@ -317,7 +318,7 @@ test.each(["value", "VALUE"])(
     table
       .loadArray([{ value: 1 }])
       .summarize({ columns: "value", stats: { [name]: "sum" }, keepRows: true });
-    await expect(table.getData()).rejects.toThrow(/already exists|duplicate column/);
+    await expect(table.getData()).rejects.toThrow(/already exists/);
     await sdb.close();
   },
 );
@@ -334,7 +335,7 @@ test.each<{ [key: string]: "sum" | "mean" } | ("sum" | "mean")[]>([
     stats,
     keepRows: true,
   });
-  await expect(table.getData()).rejects.toThrow(/duplicate column|at least one statistic/);
+  await expect(table.getData()).rejects.toThrow(/refer to the same column|at least one statistic/);
   await sdb.close();
 });
 
@@ -1364,4 +1365,81 @@ test("should summarize even with geometries", async () => {
     },
   ]);
   await sdb.close();
+});
+
+test.each<Parameters<SimpleTable["summarize"]>[0]>([
+  { by: "team", stats: { TEAM: "sum" } },
+  { by: ["team", "Team"], stats: "sum" },
+  { columns: ["a", "b"], stats: { COLUMN: "sum" }, outputTable: true },
+  { stats: ["count", "count"] },
+])("rejects overlapping summary outputs (%j)", async (options) => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ a: 3, b: 1, team: "A" }]);
+    await expect(table.summarize(options).run()).rejects.toThrow(
+      /summarize\(\) output columns .* refer to the same column/,
+    );
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("allows distinct non-ASCII statistic names with keepRows", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ value: 3, é: "source" }]);
+    expect(
+      await table.summarize({ columns: "value", stats: { É: "sum" }, keepRows: true }).getData(),
+    ).toEqual([{ value: 3, é: "source", É: 3 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("ignores grouping columns regardless of case before reserving the column label", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ id: 1, amount: 2 }]);
+    const summary = table.summarize({
+      columns: ["amount", "ID"],
+      by: "id",
+      stats: { column: "sum" },
+    });
+    expect(await summary.getData()).toStrictEqual([{ id: 1, column: 2 }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("deduplicates selected names before checking keepRows and resolves their input types", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const when = new Date("2025-01-01");
+    const table = sdb.newTable().loadArray([{ id: 1, when }]);
+    const summary = table.summarize({
+      columns: ["ID", "WHEN", "when"],
+      by: "id",
+      stats: { first: "min" },
+      datesToMs: true,
+      keepRows: true,
+      outputTable: true,
+    });
+    expect(await summary.getData()).toStrictEqual([{ id: 1, when, first: when.getTime() }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("preserves source spelling in labels and keeps non-ASCII names distinct", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ État: 1, état: 2 }]);
+    const summary = table.summarize({ columns: ["ÉTAT", "état", "État"], stats: "sum" });
+    expect(await summary.getData()).toStrictEqual([
+      { column: "État", sum: 1 },
+      { column: "état", sum: 2 },
+    ]);
+  } finally {
+    await sdb.close();
+  }
 });

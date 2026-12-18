@@ -43,7 +43,7 @@ import correlations from "../methods/correlations.ts";
 import linearRegressions from "../methods/linearRegressions.ts";
 import joinGeo from "../methods/joinGeo.ts";
 import cache from "../methods/cache.ts";
-import camelCase from "../helpers/camelCase.ts";
+import cleanColumnNames from "../methods/cleanColumnNames.ts";
 import formatNumber from "../helpers/formatNumber.ts";
 import logData from "../helpers/logData.ts";
 import fill from "../methods/fill.ts";
@@ -175,7 +175,6 @@ import loadStatCanData from "../methods/loadStatCanData.ts";
 import loadYahooFinanceData from "../methods/loadYahooFinanceData.ts";
 import setTypes from "../methods/setTypes.ts";
 import flushAllTables from "../helpers/flushAllTables.ts";
-import queueOp from "../helpers/queueOp.ts";
 import type { PendingOp } from "../helpers/pendingOps.ts";
 
 /**
@@ -242,7 +241,7 @@ export default class SimpleTable extends Simple {
    * @example
    * ```ts
    * console.log(table.indexes);
-   * // [{ kind: "vss", name: "vss_cosine_index_articles", ... }]
+   * // [{ kind: "vss", column: "embedding", ... }]
    * ```
    * @defaultValue `[]`
    * @category Properties
@@ -345,8 +344,8 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Renames the current table.
-   * The new name must not belong to another registered table, ignoring ASCII letter case.
+   * Renames the current table to an unused name (case-insensitive for A–Z).
+   * Renaming drops its full-text index. Pass any custom settings again on the next {@link bm25} call.
    *
    * @example
    * ```ts
@@ -585,9 +584,10 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Load up to 100 matching employees, keeping only their names
+   * // Cast salary and load up to 100 matching employee names
    * await table
    *   .loadData("./employees.parquet", {
+   *     columnTypes: { salary: "DOUBLE" },
    *     conditions: "salary > 100000",
    *     columns: ["name"],
    *     limit: 100,
@@ -602,7 +602,7 @@ export default class SimpleTable extends Simple {
    * @param options.limit - A number indicating the maximum number of matching rows to load, after applying `conditions` if provided. Defaults to all matching rows.
    * @param options.includeFilename - Set to `true` to expose the source path in a `filename` column for CSV, DSV, JSON, and Parquet files. If `columns` is nonempty, include `"filename"` in that list to keep it. Defaults to `false`.
    * @param options.unifyColumns - A boolean indicating whether to unify columns across multiple files when their structures differ. Missing columns will be filled with `NULL` values. Defaults to `false`.
-   * @param options.columnTypes - An object mapping column names to their expected data types. By default, types are inferred. Geometry types are not supported; use loadGeoData() instead.
+   * @param options.columnTypes - Maps column names to their expected data types. Excel ignores this option. Use `loadGeoData()` for geometry types.
    * @param options.columns - An array of column names to load. A nonempty array keeps only the listed columns, which can reduce memory usage and improve load times. Combining a nonempty list with Excel files throws an error. If an invalid column name is provided, DuckDB will throw its native error. An empty array behaves the same as omitting the option (loads all columns).
    * @param options.header - A boolean indicating whether the file has a header row. Applicable to CSV files. Defaults to `true`.
    * @param options.allText - A boolean indicating whether all columns should be treated as text. Applicable to CSV files. Defaults to `false`.
@@ -1015,11 +1015,11 @@ export default class SimpleTable extends Simple {
   /**
    * Creates a full-text search (FTS) index on a specified text column using DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
    *
-   * If an FTS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-   * The index definition is recorded in {@link indexes}. The {@link bm25}
-   * method requires an FTS index and creates one automatically when needed.
-   * DuckDB FTS indexes do not update automatically when the table changes; use
-   * `overwrite: true` to rebuild the index after modifying the table.
+   * This method reuses an existing index. The {@link indexes} entry tracks
+   * renames of the ID and text columns. Removing or converting either column
+   * drops the index. {@link bm25} creates a new index on demand.
+   * After editing indexed values or changing which rows the table contains,
+   * use `overwrite: true` to rebuild the index.
    *
    * @example
    * ```ts
@@ -1056,7 +1056,7 @@ export default class SimpleTable extends Simple {
    * // Logs: "FTS index created successfully."
    * ```
    * @param idColumn - The column containing the document identifiers.
-   * @param textColumn - The column containing the text to search.
+   * @param textColumn - The name of one text column to search. The `*` wildcard is not supported.
    * @param options - An optional object with configuration options:
    * @param options.stemmer - The stemmer to use for the FTS index. Supports multiple languages or "none" to disable stemming. Defaults to "porter".
    * @param options.stopwords - The table containing the stopwords to use for the FTS index. Supports multiple languages or "none" to disable stopwords. Defaults to "english".
@@ -1116,15 +1116,15 @@ export default class SimpleTable extends Simple {
   /**
    * Creates a vector similarity search (VSS) index on a specified column using DuckDB's [VSS extension](https://duckdb.org/docs/stable/extensions/vss).
    *
-   * If a VSS index already exists on the table, this method will skip creation and log a message (when verbose is enabled), unless the `overwrite` option is set to `true`.
-   * The index definition is recorded in {@link indexes}.
+   * Each vector column can have its own index. Repeated calls for the same column reuse its index and settings.
+   * The index definitions are recorded in {@link indexes}.
    *
    * @example
    * ```ts
-   * // Load data that already contains an embedding column
    * await table
-   *   .loadData("data.csv")
-   *   .createVssIndex("embedding_column").log();
+   *   .createVssIndex("audioVector")
+   *   .createVssIndex("textVector")
+   *   .log();
    * ```
    *
    * @example
@@ -1150,16 +1150,16 @@ export default class SimpleTable extends Simple {
    * // Create index with custom HNSW parameters for higher accuracy
    * await table.createVssIndex("embedding_column", {
    *   efConstruction: 256,
-   *   efSearch: 128,
+   *   efSearch: 1024,
    *   M: 32,
    * }).log();
    * ```
-   * @param column - The name of the column containing vector embeddings (must be FLOAT array type).
+   * @param column - A column of fixed-size `FLOAT` arrays containing vector embeddings.
    * @param options - An optional object with configuration options:
-   * @param options.overwrite - If `true`, drops and recreates the index even if it already exists. Defaults to `false`.
+   * @param options.overwrite - If `true`, rebuilds only this column's index with the supplied settings. Defaults to `false`.
    * @param options.verbose - If `true`, logs VSS index creation status. Defaults to `false`.
    * @param options.efConstruction - The number of candidate vertices to consider during index construction. Higher values result in more accurate indexes but increase build time. Defaults to 128.
-   * @param options.efSearch - The number of candidate vertices to consider during search. Higher values result in more accurate searches but increase search time. Defaults to 64.
+   * @param options.efSearch - The number of candidates considered during HNSW search. Higher values can improve recall but increase search time. Defaults to 512 when building a new index. Reusing an index preserves its setting.
    * @param options.M - The maximum number of neighbors to keep for each vertex in the graph. Higher values result in more accurate indexes but increase build time and memory usage. Defaults to 16.
    * @returns The table, so methods can be chained.
    * @category Vector Search
@@ -1355,9 +1355,9 @@ export default class SimpleTable extends Simple {
    *
    * This method creates the required index with DuckDB's [FTS extension](https://duckdb.org/docs/stable/core_extensions/full_text_search).
    * It reuses the table's existing FTS index unless `overwriteIndex` is `true`.
-   * DuckDB FTS indexes do not update automatically when the source table
-   * changes; use `overwriteIndex: true` to rebuild the index after modifying
-   * the table.
+   * After editing indexed values or changing which rows the table contains,
+   * use `overwriteIndex: true` to rebuild the index. See {@link createFtsIndex}
+   * for how column changes affect the index.
    *
    * @example
    * ```ts
@@ -1434,7 +1434,7 @@ export default class SimpleTable extends Simple {
    * ```
    * @param text - The search query text to match against the text column.
    * @param idColumn - The name of the column containing unique identifiers for each row.
-   * @param textColumn - The name of the column containing the text to search.
+   * @param textColumn - The name of one text column to search. The `*` wildcard is not supported.
    * @param count - The number of top-ranked results to return.
    * @param options - An optional object with configuration options:
    * @param options.outputTable - The name of a new table where the results will be stored. If not provided, the current table will be replaced with the search results.
@@ -2407,12 +2407,12 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Skip the existence check when renaming across many tables
+   * // Ignore missing source columns
    * await table.renameColumns({ "product_id": "productId" }, { strict: false }).log();
    * ```
    * @param names - An object mapping old column names to their new column names (e.g., `{ "oldName": "newName", "anotherOld": "anotherNew" }`).
    * @param options - Configuration options.
-   * @param options.strict - Whether to verify the source columns exist before renaming. Defaults to `true`. Set to `false` to skip the check and its schema lookup when you know the columns exist and are renaming across many tables where the extra round-trip adds up.
+   * @param options.strict - Set to `false` to ignore missing source columns. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Column Operations
    */
@@ -2434,16 +2434,7 @@ export default class SimpleTable extends Simple {
    * @category Column Operations
    */
   cleanColumnNames(): this {
-    queueOp(this, {
-      kind: "fusable",
-      method: "cleanColumnNames()",
-      parameters: {},
-      needsSchema: true,
-      buildSelect: (input, schema) =>
-        `SELECT * RENAME (${Object.keys(schema)
-          .map((col) => `${quoteIdentifier(col)} AS ${quoteIdentifier(camelCase(col))}`)
-          .join(", ")}) FROM ${input}`,
-    });
+    cleanColumnNames(this);
     return this;
   }
 
@@ -5188,11 +5179,11 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Normalize 'category' in-place, keeping the longest string in each cluster and a threshold of 80
-   * await table.fuzzyClean("category", "category", 80, { strategy: "longestString" }).log();
+   * // Keep the longest category in each cluster with a threshold of 80.
+   * await table.fuzzyClean("category", "cleanCategory", 80, { strategy: "longestString" }).log();
    * ```
    * @param column - The name of the column containing the strings to normalize.
-   * @param newColumn - The name of the column to write the normalized values to. Use the same name as `column` to normalize in-place.
+   * @param newColumn - The name of the column to write the normalized values to.
    * @param threshold - The minimum similarity score (0–100) for two strings to be considered duplicates. For `method: "ratio"`, a length-based pre-filter is automatically applied based on the threshold to improve performance without losing accuracy.
    * @param options - An optional object with configuration options:
    * @param options.method - The rapidfuzz similarity algorithm to use. Defaults to `"ratio"`.
@@ -5417,7 +5408,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new or existing column.
+   * Splits strings in a specified column by a separator and extracts a substring at a given index, storing the result in a new column.
    * If the index is out of bounds, an empty string will be returned for that row.
    *
    * @example
@@ -5429,14 +5420,14 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Split 'filename' by dot and extract the first part (index 0), overwriting 'filename'
+   * // Extract the part of 'filename' before the first dot
    * // e.g., "document.pdf" -> "document"
-   * await table.splitExtract("filename", ".", 0, "filename").log();
+   * await table.splitExtract("filename", ".", 0, "stem").log();
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
    * @param index - The zero-based index of the substring to extract after splitting. For example, `0` for the first part, `1` for the second, etc.
-   * @param newColumn - The name of the column where the extracted substrings will be stored. To overwrite the original column, use the same name as `column`.
+   * @param newColumn - The name of the column where the extracted substrings will be stored.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -5468,14 +5459,14 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Skip part-count validation for performance
+   * // Skip part count checks for performance
    * await table.splitSpread("data", "|", ["col1", "col2"], { strict: false }).log();
    * ```
    * @param column - The name of the column containing the strings to be split.
    * @param separator - The substring to use as a delimiter for splitting the strings.
    * @param newColumns - An array of column names for the extracted parts.
    * @param options - Optional configuration.
-   * @param options.strict - If `false`, skips warnings and errors about the number of parts. Defaults to `true`.
+   * @param options.strict - If `false`, skips the part count checks. Defaults to `true`.
    * @returns The table, so methods can be chained.
    * @category Updating Data
    */
@@ -5713,14 +5704,13 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Replace each vector with its unit-length version; zero vectors stay zero.
+   * // Store unit vectors in a new column. Zero vectors stay zero.
    * await table
-   *   .normalizeVector("features", "features", { normalization: "rowL2" })
+   *   .normalizeVector("features", "unit", { normalization: "rowL2" })
    *   .log();
    * ```
    * @param column - The numeric vector column to normalize.
-   * @param newColumn - The output column. Use the source column's name to
-   * replace the source column with the normalized DOUBLE vector.
+   * @param newColumn - The new column for the normalized DOUBLE vector.
    * @param options - Normalization settings.
    * @param options.normalization - `"dimensionMinMax"` scales each dimension
    * across rows; `"rowL2"` scales each row to unit length. Defaults to
@@ -9011,7 +9001,7 @@ export default class SimpleTable extends Simple {
   }
 
   /**
-   * Simplifies polygons and multipolygons while preserving their coverage and geometry types. A higher tolerance results in more significant simplification.
+   * Simplifies polygons and multipolygons independently in each row, preserving their geometry types. Shared boundaries between rows may no longer align.
    *
    * @example
    * ```ts
@@ -9164,7 +9154,7 @@ export default class SimpleTable extends Simple {
    *
    * @example
    * ```ts
-   * // Unnest geometries in a specific column named 'multiGeom'
+   * // The output column 'geom' replaces 'multiGeom'.
    * await table.unnestGeo("multiGeom").log();
    * ```
    * @param column - The name of the column storing the geometries to be unnested. If omitted, the method will automatically attempt to find a geometry column.

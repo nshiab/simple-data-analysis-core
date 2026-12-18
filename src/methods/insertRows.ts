@@ -52,7 +52,7 @@ export default function insertRows(simpleTable: SimpleTable, rows: { [key: strin
           !simpleTable.sdb.logSQL &&
           !simpleTable.sdb.explainSQL
         ) {
-          const types = stagingTypes(values, keys.length);
+          const types = await stagingTypes(simpleTable, values, keys);
           if (types !== undefined) {
             await insertStaged(simpleTable, insert, options, values, types, rowCount);
             return;
@@ -71,27 +71,45 @@ export default function insertRows(simpleTable: SimpleTable, rows: { [key: strin
   });
 }
 
-function stagingTypes(
+async function stagingTypes(
+  table: SimpleTable,
   values: readonly DuckDBValue[],
-  columnCount: number,
-): DuckDBType[] | undefined {
-  const types: (DuckDBType | undefined)[] = Array.from({ length: columnCount });
+  keys: readonly string[],
+): Promise<(DuckDBType | undefined)[] | undefined> {
+  const types: (DuckDBType | undefined)[] = Array.from({ length: keys.length });
+  const mixed = new Set<number>();
   for (let i = 0; i < values.length; i++) {
     const value = values[i];
     if (value === null) continue;
     const type = stagingType(value);
-    const column = i % columnCount;
-    if (type === undefined || (types[column] !== undefined && types[column] !== type)) {
+    if (type === undefined) return undefined;
+    const column = i % keys.length;
+    const previous = types[column];
+    if (previous === undefined || previous === type) {
+      types[column] = type;
+    } else if (
+      (previous === INTEGER && type === DOUBLE) ||
+      (previous === DOUBLE && type === INTEGER)
+    ) {
+      mixed.add(column);
+      types[column] = DOUBLE;
+    } else {
       return undefined;
     }
-    types[column] = type;
   }
-  if (types.every((type) => type !== undefined)) return types;
+
+  // Converting integers to DOUBLE can alter VARCHAR and DECIMAL results.
+  if (mixed.size > 0) {
+    const destinations = await table.getTypes();
+    for (const column of mixed) {
+      if (destinations[keys[column]] !== "DOUBLE") return undefined;
+    }
+  }
+  return types;
 }
 
 function stagingType(value: DuckDBValue): DuckDBType | undefined {
-  // Match the native binding's source types so DuckDB applies the same
-  // assignment casts. Keep mixed columns and other types on the bound path.
+  // Match DuckDB's native binding types to preserve assignment casts.
   if (typeof value === "number") {
     if (!Number.isInteger(value)) return DOUBLE;
     if (value >= -2_147_483_648 && value <= 2_147_483_647) return INTEGER;
@@ -109,28 +127,39 @@ async function insertStaged(
   insert: string,
   options: ReturnType<typeof mergeOptions>,
   values: readonly DuckDBValue[],
-  types: DuckDBType[],
+  types: (DuckDBType | undefined)[],
   rowCount: number,
 ): Promise<void> {
   const staged = `__sda_insert_${crypto.randomUUID().replaceAll("-", "")}`;
   const relation = quoteIdentifier(staged);
   const columns = types.map((_, index) => `value_${index}`);
+  // All-null columns need a temporary storage type. Insert SQL NULL directly.
+  const storage = types.map((type) => type ?? INTEGER);
+  const projection = columns.map((column, i) => (types[i] === undefined ? "NULL" : column));
   await queryDB(
     table,
-    `CREATE TEMP TABLE ${relation} (${columns.map((column, i) => `${column} ${types[i].toString()}`).join(", ")})`,
+    `CREATE TEMP TABLE ${relation} (${columns.map((column, i) => `${column} ${storage[i].toString()}`).join(", ")})`,
     options,
   );
 
   const drop = `DROP TABLE ${relation}`;
   try {
-    await appendColumnBatches(table.connection!, staged, types, rowCount, (column, start, end) => {
-      const batch: DuckDBValue[] = [];
-      for (let row = start; row < end; row++) {
-        batch.push(values[row * types.length + column]);
-      }
-      return batch;
-    });
-    await queryDB(table, `${insert} SELECT ${columns.join(", ")} FROM ${relation}`, options);
+    await appendColumnBatches(
+      table.connection!,
+      staged,
+      storage,
+      rowCount,
+      (column, start, end) => {
+        const batch: DuckDBValue[] = [];
+        for (let row = start; row < end; row++) {
+          const value = values[row * types.length + column];
+          // DuckDB binds -0 as INTEGER 0.
+          batch.push(value === 0 ? 0 : value);
+        }
+        return batch;
+      },
+    );
+    await queryDB(table, `${insert} SELECT ${projection.join(", ")} FROM ${relation}`, options);
   } catch (error) {
     try {
       await queryDB(table, drop, options);

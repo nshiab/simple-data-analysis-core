@@ -18,5 +18,11 @@ export default async function renameTable(simpleTable: SimpleTable, name: string
       parameters: { name },
     }),
   );
+  // DuckDB leaves the FTS schema under the old table name after a rename.
+  if (simpleTable.indexes.some((index) => index.kind === "fts")) {
+    const schema = quoteIdentifier(`fts_main_${simpleTable.name}`);
+    await simpleTable.sdb.customQuery(`DROP SCHEMA IF EXISTS ${schema} CASCADE;`);
+    simpleTable.indexes = simpleTable.indexes.filter((index) => index.kind !== "fts");
+  }
   markTableChanged(simpleTable);
 }

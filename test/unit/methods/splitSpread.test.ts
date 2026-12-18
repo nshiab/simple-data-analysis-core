@@ -195,22 +195,6 @@ test("should finish earlier operations and fuse steps after a non-strict split",
   }
 });
 
-test("should preserve DuckDB column renaming through a fused non-strict split", async () => {
-  const sdb = new SimpleDB();
-  try {
-    const table = sdb.newTable();
-    const data = await table
-      .loadArray([{ value: "left,right", original: "kept" }])
-      .splitSpread("value", ",", ["ORIGINAL", "ORIGINAL"], { strict: false })
-      .selectColumns(["original", "ORIGINAL_1", "ORIGINAL_2"])
-      .getData();
-
-    expect(data).toStrictEqual([{ original: "kept", ORIGINAL_1: "left", ORIGINAL_2: "right" }]);
-  } finally {
-    await sdb.close();
-  }
-});
-
 test.each([undefined, true, false])(
   "should throw when a new column name already exists (strict: %s)",
   async (strict) => {
@@ -263,28 +247,27 @@ test("should report an earlier conversion error even if a later filter excludes 
   }
 });
 
-test("should check split column names after DuckDB renames columns from an earlier step", async () => {
+test("should check non-strict split targets after a rename and before a projection", async () => {
   const sdb = new SimpleDB();
   try {
     const rows = [{ id: 1, text: "a,b" }];
-    const collision = await sdb.newTable().loadArray(rows).run();
-    await assertRejects(
-      () =>
-        collision
-          .addColumn("ID", "integer", "id + 1")
-          .splitSpread("text", ",", ["ID_1", "right"], { strict: false })
-          .run(),
-      Error,
-      'the column "ID_1" already exists',
-    );
+    const collision = sdb.newTable().loadArray(rows);
+    await expect(
+      collision
+        .renameColumns({ id: "left" })
+        .splitSpread("text", ",", ["LEFT", "right"], { strict: false })
+        .selectColumns(["right"])
+        .run(),
+    ).rejects.toThrow('splitSpread() the column "LEFT" already exists');
 
-    const distinct = await sdb.newTable().loadArray(rows).run();
+    const distinct = sdb.newTable().loadArray(rows);
     expect(
       await distinct
-        .addColumn("ID", "integer", "id + 1")
-        .splitSpread("text", ",", ["ID", "right"], { strict: false })
+        .renameColumns({ id: "rowNumber" })
+        .splitSpread("text", ",", ["id", "right"], { strict: false })
+        .selectColumns(["rowNumber", "id", "right"])
         .getData(),
-    ).toStrictEqual([{ id: 1, text: "a,b", ID_1: 2, ID_2: "a", right: "b" }]);
+    ).toStrictEqual([{ rowNumber: 1, id: "a", right: "b" }]);
   } finally {
     await sdb.close();
   }
@@ -305,4 +288,16 @@ test("should bind a spread separator containing an apostrophe", async () => {
     },
   ]);
   await sdb.close();
+});
+
+test("rejects duplicate targets even when part counts are unchecked", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const table = sdb.newTable().loadArray([{ text: "a,b" }]);
+    await expect(
+      table.splitSpread("text", ",", ["part", "PART"], { strict: false }).run(),
+    ).rejects.toThrow('splitSpread() output columns "part" and "PART" refer to the same column');
+  } finally {
+    await sdb.close();
+  }
 });

@@ -1,3 +1,4 @@
+import ensureSpatial from "./ensureSpatial.ts";
 import crypto from "node:crypto";
 import {
   existsSync,
@@ -123,13 +124,11 @@ async function loadEntry(
     );
   }
   const started = Date.now();
+  await ensureSpatial(table);
   try {
     await queryDB(
       table,
-      `INSTALL spatial;
-      LOAD spatial;
-      SET geometry_always_xy = true;
-      CREATE OR REPLACE TABLE ${quoteIdentifier(table.name)} AS
+      `CREATE OR REPLACE TABLE ${quoteIdentifier(table.name)} AS
       SELECT * FROM read_parquet(${parseValue(cached.file)});`,
       mergeOptions(table, {
         table: table.name,
@@ -137,7 +136,6 @@ async function loadEntry(
         parameters: options.parameters,
       }),
     );
-    table.sdb.spatialLoaded = true;
     if (options.verbose) {
       const rows = await getRowCount(table, options.parameters);
       console.log(`Loaded ${rows.toLocaleString("en-US")} rows in ${prettyDuration(started)}.`);

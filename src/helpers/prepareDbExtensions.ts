@@ -1,3 +1,4 @@
+import ensureExtension from "./ensureExtension.ts";
 import queryDbFile from "./queryDbFile.ts";
 import type SimpleDB from "../class/SimpleDB.ts";
 import type { IndexDefinition } from "./indexDefinitions.ts";
@@ -18,10 +19,8 @@ export default async function prepareDbExtensions(
     definitions.some((index) => index.kind === "vss") ||
     physicalIndexes!.some((index) => /\bUSING\s+HNSW\b/i.test(String(index.sql)))
   ) {
-    await queryDbFile(
-      sdb,
-      "INSTALL vss; LOAD vss; SET hnsw_enable_experimental_persistence = true;",
-    );
+    await ensureExtension(sdb, "vss");
+    await queryDbFile(sdb, "SET hnsw_enable_experimental_persistence = true;");
   }
   const ftsSchemas = await queryDbFile(
     sdb,
@@ -31,7 +30,7 @@ export default async function prepareDbExtensions(
     { returnData: true },
   );
   if (definitions.some((index) => index.kind === "fts") || ftsSchemas!.length > 0) {
-    await queryDbFile(sdb, "INSTALL fts; LOAD fts;");
+    await ensureExtension(sdb, "fts");
   }
   if (!sdb.spatialLoaded) {
     const geometryColumns = await queryDbFile(
@@ -41,8 +40,7 @@ export default async function prepareDbExtensions(
       { returnData: true },
     );
     if (geometryColumns!.length > 0) {
-      await queryDbFile(sdb, "INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;");
-      sdb.spatialLoaded = true;
+      await ensureExtension(sdb, "spatial");
     }
   }
 }

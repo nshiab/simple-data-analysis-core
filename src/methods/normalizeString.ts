@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -24,13 +25,15 @@ export default function normalizeString(
     kind: "fusable",
     method: "normalizeString()",
     parameters: { column, newColumn, stripPunctuation },
-    needsSchema: false,
-    buildSelect: (input) =>
-      `SELECT *,
+    needsSchema: true,
+    buildSelect: (input, schema) => {
+      assertNewColumns(schema, [newColumn], "normalizeString()");
+      return `SELECT *,
       CASE
         WHEN ${quoteIdentifier(column)} IS NULL THEN NULL
         ELSE ${normalizedClause}
       END AS ${quoteIdentifier(newColumn)}
-    FROM ${input}`,
+    FROM ${input}`;
+    },
   });
 }

@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import findGeoColumnFromSchema from "../helpers/findGeoColumnFromSchema.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -17,6 +18,7 @@ export default function buffer(
     needsSchema: true,
     needsSpatial: true,
     buildSelect: (input, types) => {
+      assertNewColumns(types, [newColumn], "buffer()");
       const column =
         typeof options.column === "string"
           ? options.column
@@ -24,9 +26,7 @@ export default function buffer(
       // The schema type carries the projection (e.g. GEOMETRY('EPSG:4326')),
       // so the cast keeps it on the new geometries.
       const expression = `ST_Buffer(${quoteIdentifier(column)}, ${distance})::${types[column]}`;
-      return Object.keys(types).includes(newColumn)
-        ? `SELECT * REPLACE (${expression} AS ${quoteIdentifier(newColumn)}) FROM ${input}`
-        : `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
+      return `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
     },
   });
 }

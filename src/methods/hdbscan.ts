@@ -4,7 +4,6 @@ import appendColumnBatches from "../helpers/appendColumnBatches.ts";
 import buildApproximateMutualReachabilityMst from "../helpers/buildApproximateMutualReachabilityMst.ts";
 import buildExactMutualReachabilityMst from "../helpers/buildExactMutualReachabilityMst.ts";
 import clusterHdbscan from "../helpers/clusterHdbscan.ts";
-import foldIdentifier from "../helpers/foldIdentifier.ts";
 import prepareNumericFeatures from "../helpers/prepareNumericFeatures.ts";
 import publishPreparedColumns from "../helpers/publishPreparedColumns.ts";
 import queueOp from "../helpers/queueOp.ts";
@@ -68,18 +67,16 @@ async function execute(
     throw new Error("hdbscan() outlierScoreColumn must be a string.");
   }
 
-  const sourceColumns = Object.keys(await table.getTypes());
-  const outputNames = [newColumn, membershipScoreColumn, outlierScoreColumn].filter(
+  const outputColumns = [newColumn, membershipScoreColumn, outlierScoreColumn].filter(
     (name): name is string => name !== undefined,
   );
-  validateOutputNames(sourceColumns, outputNames);
 
   const prepared = await prepareNumericFeatures(
     table,
     typeof columns === "string"
       ? { kind: "vector", column: columns }
       : { kind: "scalars", columns },
-    { method: "hdbscan()" },
+    { method: "hdbscan()", outputColumns },
   );
   const connection = table.connection!;
   const suffix = crypto.randomUUID().replaceAll("-", "");
@@ -245,34 +242,5 @@ async function execute(
       await connection.run(`DROP TABLE IF EXISTS ${quoteIdentifier(relation)}`);
     }
     await prepared.cleanup();
-  }
-}
-
-function validateOutputNames(sourceColumns: string[], outputNames: string[]): void {
-  const seen = new Map<string, string>();
-  for (const name of outputNames) {
-    if (name.length === 0 || name.includes("\0")) {
-      throw new Error(
-        "hdbscan() output column names must be non-empty strings without null characters.",
-      );
-    }
-    const folded = foldIdentifier(name);
-    const source = sourceColumns.find((column) => foldIdentifier(column) === folded);
-    if (source !== undefined) {
-      throw new Error(
-        `hdbscan() cannot create ${quoteIdentifier(
-          name,
-        )} because that source column already exists. Remove it first or choose different output names.`,
-      );
-    }
-    const duplicate = seen.get(folded);
-    if (duplicate !== undefined) {
-      throw new Error(
-        `hdbscan() output columns ${quoteIdentifier(duplicate)} and ${quoteIdentifier(
-          name,
-        )} refer to the same column. Choose distinct output names.`,
-      );
-    }
-    seen.set(folded, name);
   }
 }

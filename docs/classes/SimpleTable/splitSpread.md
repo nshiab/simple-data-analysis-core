@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.38**](../../index.md)
 
 ***
 
@@ -8,12 +8,12 @@
 
 > **splitSpread**(`column`, `separator`, `newColumns`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5482](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5482)
+Defined in: [src/class/SimpleTable.ts:5473](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5473)
 
 Splits strings in a specified column by a separator and spreads the resulting parts into multiple new columns.
 
 Each part of the split string will be stored in a separate column. The number of columns created is determined by the length of the `newColumns` array.
-If a row has fewer parts than the number of new columns, a warning will be logged and the extra columns will contain empty strings (unless `strict` is set to `false`).
+If a row has fewer parts than the number of new columns, the extra columns contain empty strings. Strict mode also logs a warning.
 If a row has more parts than the number of new columns, an error will be thrown unless `strict` is set to `false`.
 
 ## Parameters
@@ -44,7 +44,7 @@ Optional configuration.
 
 `boolean`
 
-If `false`, skips all validation checks (both max and min parts). Defaults to `true`.
+If `false`, skips the part count checks. Defaults to `true`.
 
 ## Returns
 
@@ -67,6 +67,6 @@ await table.splitSpread("address", ",", ["street", "city", "country"]).log();
 ```
 
 ```ts
-// Skip validation for performance
+// Skip part count checks for performance
 await table.splitSpread("data", "|", ["col1", "col2"], { strict: false }).log();
 ```

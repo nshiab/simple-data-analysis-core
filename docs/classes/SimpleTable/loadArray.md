@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.38**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **loadArray**(`rows`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:496](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L496)
+Defined in: [src/class/SimpleTable.ts:495](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L495)
 
 Loads an array of JavaScript objects into the table. Types are inferred for
 numbers, bigints, strings, booleans, and Date values. Array and object cells
@@ -38,7 +38,7 @@ Options for loading the array, captured when called.
 
 #### columnTypes?
 
-\{\[`key`: `string`\]: `"string"` \| `"number"` \| `"bigint"` \| `"boolean"` \| `"date"` \| `"VARCHAR"` \| `"BIGINT"` \| `"DOUBLE"` \| `"TIMESTAMP"` \| `"DATE"` \| `"integer"` \| `"float"` \| `"time"` \| `"datetime"` \| `"datetimeTz"` \| `"double"` \| `"varchar"` \| `"timestamp"` \| `"timestamp with time zone"` \| `"json"` \| `"JSON"` \| `` `float[${number}]` `` \| `` `FLOAT[${number}]` `` \| `"TIME"` \| `"TIMESTAMP WITH TIME ZONE"` \| `"INTEGER"` \| `"BOOLEAN"` \| `"GEOMETRY('EPSG:4326')"` \| `"geometry('EPSG:4326')"`; \}
+\{\[`key`: `string`\]: `"string"` \| `"number"` \| `"bigint"` \| `"boolean"` \| `"date"` \| `"VARCHAR"` \| `"BIGINT"` \| `"DOUBLE"` \| `"json"` \| `"DATE"` \| `"TIMESTAMP"` \| `"TIME"` \| `"TIMESTAMP WITH TIME ZONE"` \| `"integer"` \| `` `float[${number}]` `` \| `` `FLOAT[${number}]` `` \| `"float"` \| `"time"` \| `"datetime"` \| `"datetimeTz"` \| `"double"` \| `"varchar"` \| `"timestamp"` \| `"timestamp with time zone"` \| `"JSON"` \| `"INTEGER"` \| `"BOOLEAN"` \| `"GEOMETRY('EPSG:4326')"` \| `"geometry('EPSG:4326')"`; \}
 
 Types for specific columns. Required for array and object cells; omitted scalar columns are inferred, and all-null columns default to VARCHAR. Values must be compatible with the selected type without losing information.
 

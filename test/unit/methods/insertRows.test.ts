@@ -144,6 +144,92 @@ test("insertRows stages bulk rows with the original inputs, assignment casts, an
   }
 });
 
+test("insertRows stages mixed numbers for DOUBLE columns and snapshots nulls and values", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery(
+      'CREATE TABLE mixed (id INTEGER, "odd ""name" DOUBLE, other DOUBLE, missing DATE DEFAULT today())',
+    );
+    const appender = vi.spyOn(sdb.connection, "createAppender");
+    const table = sdb.newTable("mixed");
+    const rows = Array.from({ length: 256 }, (_, id) => ({
+      other: id % 2 ? id : id + 0.5,
+      'odd "name': id === 0 ? -0 : id === 1 ? null : id + 0.25,
+      id,
+      missing: null as Date | null,
+    }));
+    table.insertRows(rows);
+    rows[0].other = -99;
+    rows[1].missing = new Date();
+
+    expect(await table.getData()).toStrictEqual(
+      Array.from({ length: 256 }, (_, id) => ({
+        id,
+        'odd "name': id === 0 ? 0 : id === 1 ? null : id + 0.25,
+        other: id % 2 ? id : id + 0.5,
+        missing: null,
+      })),
+    );
+    expect(appender).toHaveBeenCalledTimes(1);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("insertRows keeps integer precision in mixed DECIMAL batches", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("CREATE TABLE amounts (amount DECIMAL(38,22))");
+    const appender = vi.spyOn(sdb.connection, "createAppender");
+    const table = sdb.newTable("amounts");
+    await table
+      .insertRows(Array.from({ length: 256 }, (_, i) => ({ amount: i === 0 ? 2147483647 : 0.5 })))
+      .run();
+
+    expect(
+      await sdb.customQuery("SELECT max(amount)::VARCHAR AS amount FROM amounts", {
+        returnData: true,
+      }),
+    ).toStrictEqual([{ amount: "2147483647.0000000000000000000000" }]);
+    expect(appender).not.toHaveBeenCalled();
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("insertRows reports conversion errors for mixed numeric batches", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("CREATE TABLE limited (value TINYINT)");
+    const table = sdb.newTable("limited");
+    table.insertRows(Array.from({ length: 256 }, (_, i) => ({ value: i === 0 ? 128 : 0.5 })));
+    await expect(table.run()).rejects.toThrow(/out of range/i);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("insertRows logs bound values for mixed numeric bulk inserts", async () => {
+  const sdb = new SimpleDB({ logSQL: true });
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    await sdb.customQuery("CREATE TABLE logged (value DOUBLE)");
+    const rows = Array.from({ length: 256 }, (_, i) => ({ value: i === 0 ? 0 : i + 0.5 }));
+    await sdb.newTable("logged").insertRows(rows).run();
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO "logged" ("value") VALUES\n(?)'),
+    );
+    expect(log).toHaveBeenCalledWith(
+      "Bound values:",
+      rows.map(({ value }) => value),
+    );
+  } finally {
+    log.mockRestore();
+    await sdb.close();
+  }
+});
+
 test("insertRows retains binding for mixed types in a bulk column", async () => {
   const sdb = new SimpleDB();
   try {

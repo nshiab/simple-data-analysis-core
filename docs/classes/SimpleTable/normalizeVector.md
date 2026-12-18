@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.30**](../../index.md)
+[**Simple Data Analysis Core v2.1.38**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **normalizeVector**(`column`, `newColumn`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5731](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.30/src/class/SimpleTable.ts#L5731)
+Defined in: [src/class/SimpleTable.ts:5721](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5721)
 
 Normalizes a numeric vector column. By default, each dimension is scaled
 independently to `[0, 1]` across rows: all first elements together, all
@@ -33,8 +33,7 @@ The numeric vector column to normalize.
 
 `string`
 
-The output column. Use the source column's name to
-replace the source column with the normalized DOUBLE vector.
+The new column for the normalized DOUBLE vector.
 
 ### options?
 
@@ -64,8 +63,8 @@ await table
 ```
 
 ```ts
-// Replace each vector with its unit-length version; zero vectors stay zero.
+// Store unit vectors in a new column. Zero vectors stay zero.
 await table
-  .normalizeVector("features", "features", { normalization: "rowL2" })
+  .normalizeVector("features", "unit", { normalization: "rowL2" })
   .log();
 ```

@@ -339,7 +339,7 @@ for (const column of ["umapX", "umapY", "UMAPX", "umapy"]) {
         },
       );
       const before = await table.getData();
-      await assertRejects(() => table.umap("vector").run(), Error, "output columns");
+      await assertRejects(() => table.umap("vector").run(), Error, "already exists");
       expect(await table.getData()).toStrictEqual(before);
       await noScratch(sdb);
     } finally {

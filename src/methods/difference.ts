@@ -1,3 +1,4 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import queueOp from "../helpers/queueOp.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
@@ -15,14 +16,13 @@ export default function difference(
     needsSchema: true,
     needsSpatial: true,
     buildSelect: (input, types) => {
+      assertNewColumns(types, [newColumn], "difference()");
       // The schema type carries the projection (e.g. GEOMETRY('EPSG:4326')),
       // so the cast keeps it on the new geometries.
       const expression = `ST_Difference(${quoteIdentifier(column1)}, ${quoteIdentifier(
         column2,
       )})::${types[column1]}`;
-      return Object.keys(types).includes(newColumn)
-        ? `SELECT * REPLACE (${expression} AS ${quoteIdentifier(newColumn)}) FROM ${input}`
-        : `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
+      return `SELECT *, ${expression} AS ${quoteIdentifier(newColumn)} FROM ${input}`;
     },
   });
 }

@@ -1,3 +1,8 @@
+import foldIdentifier from "../helpers/foldIdentifier.ts";
+import getColumnNameMap from "../helpers/getColumnNameMap.ts";
+import type { ColumnChanges } from "../helpers/pendingOps.ts";
+import updateIndexes from "../helpers/updateIndexes.ts";
+import ensureSpatial from "../helpers/ensureSpatial.ts";
 import prepareGeometry from "../helpers/prepareGeometry.ts";
 import geometryFromJSON from "../helpers/geometryFromJSON.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
@@ -96,46 +101,51 @@ async function executeUpdateWithJS(
     }
   }
 
-  // Rows are pulled in batches by rowid, passed through the modifier, and
-  // accumulated in a temporary table, so only one batch of rows is
-  // materialized in JS memory at a time.
+  const table = quoteIdentifier(simpleTable.name);
+  const columns = Object.keys(types)
+    .map((key) =>
+      geometryColumns.includes(key)
+        ? `ST_AsGeoJSON(${quoteIdentifier(key)})::VARCHAR AS ${quoteIdentifier(key)}`
+        : quoteIdentifier(key),
+    )
+    .join(", ");
+  function pageQuery(condition: string, limit: number) {
+    const page = `${table} WHERE ${condition} ORDER BY rowid LIMIT ${limit}`;
+    // Apply LIMIT before converting geometry to avoid repeated serialization.
+    return geometryBatch
+      ? `SELECT ${columns}, __sda_rowid FROM (SELECT *, rowid AS __sda_rowid FROM ${page}) AS __sda_batch ORDER BY __sda_rowid`
+      : `SELECT ${columns}, rowid AS __sda_rowid FROM ${page}`;
+  }
+
   const suffix = Math.random().toString(36).slice(2, 10);
   const scratch = simpleTable.sdb.newTable(`updateWithJS_scratch_${suffix}`);
   const accumulator = `updateWithJS_accumulator_${suffix}`;
 
   try {
     let first = true;
+    const changes: ColumnChanges[] = [];
     let accumulatorSchema: string | undefined;
-    let lastRowid: bigint | null = null;
+    let lastRowid = -1n;
     let sawRows = false;
     let outputOffset = 0;
     let inputOffset = 0;
 
     while (true) {
-      const page = `${quoteIdentifier(simpleTable.name)}${
-        lastRowid === null ? "" : ` WHERE rowid > ${lastRowid}`
-      }${batchSize === undefined ? "" : ` ORDER BY rowid LIMIT ${batchSize}`}`;
-      // Select the batch before serializing geometry. Otherwise DuckDB can
-      // evaluate ST_AsGeoJSON on remaining rows before applying the LIMIT,
-      // repeatedly converting polygons that belong to later batches.
-      const from = geometryBatch
-        ? `(SELECT *, rowid AS __sda_rowid FROM ${page}) AS __sda_batch ORDER BY __sda_rowid`
-        : page;
-      const source = await readMutationRows(
-        simpleTable.connection!,
-        `SELECT ${Object.keys(types)
-          .map((key) =>
-            geometryColumns.includes(key)
-              ? `ST_AsGeoJSON(${quoteIdentifier(key)})::VARCHAR AS ${quoteIdentifier(key)}`
-              : quoteIdentifier(key),
-          )
-          .join(", ")}${
-          batchSize === undefined ? "" : geometryBatch ? ", __sda_rowid" : ", rowid AS __sda_rowid"
-        } FROM ${from}`,
-        batchSize === undefined ? undefined : "__sda_rowid",
-      );
+      // Deleted rows can leave gaps, so fill incomplete batches with later rows.
+      const upper = lastRowid + BigInt(batchSize ?? 0);
+      const source =
+        batchSize === undefined
+          ? await readMutationRows(simpleTable.connection!, `SELECT ${columns} FROM ${table}`)
+          : await readMutationRows(
+              simpleTable.connection!,
+              pageQuery(`rowid > ${lastRowid} AND rowid <= ${upper}`, batchSize),
+              "__sda_rowid",
+              (count) =>
+                count < batchSize ? pageQuery(`rowid > ${upper}`, batchSize - count) : undefined,
+            );
       const batch = source.rows;
       const inputCount = batch.length;
+      const finalBatch = batchSize === undefined || inputCount < batchSize;
       if (inputCount === 0 && sawRows) break;
       sawRows ||= inputCount > 0;
       if (batchSize !== undefined && batch.length > 0) {
@@ -154,7 +164,7 @@ async function executeUpdateWithJS(
       const modified = await dataModifier(batch);
       if (modified.length === 0) {
         if (!sawRows) return;
-        if (batchSize === undefined) break;
+        if (finalBatch) break;
         continue;
       }
       const keys = Object.keys(modified[0]);
@@ -171,6 +181,23 @@ async function executeUpdateWithJS(
               modified.map((row) => Object.fromEntries(newKeys.map((key) => [key, row[key]]))),
               options.columnTypes,
             );
+      if (first && simpleTable.indexes.length) {
+        const retained = keys.filter((key) => source.types.has(key));
+        if (added) {
+          // JavaScript treats a case-only rename as a new key with an inferred type.
+          const names = getColumnNameMap(types);
+          const renames: [string, string][] = [];
+          for (const [i, key] of newKeys.entries()) {
+            const original = names.get(foldIdentifier(key));
+            if (original !== undefined && types[original] === added.types[i]) {
+              renames.push([original, key]);
+              retained.push(key);
+            }
+          }
+          if (renames.length) changes.push({ rename: Object.fromEntries(renames) });
+        }
+        changes.push({ keep: retained });
+      }
       const outputGeometry = keys.filter(
         (key) =>
           geometryColumns.includes(key) ||
@@ -179,12 +206,7 @@ async function executeUpdateWithJS(
       const outputJSON = keys.filter(
         (key) => types[key] === "JSON" || (added && added.types[newKeys.indexOf(key)] === "JSON"),
       );
-      if (outputGeometry.length && !simpleTable.sdb.spatialLoaded) {
-        await simpleTable.sdb.customQuery(
-          "INSTALL spatial; LOAD spatial; SET geometry_always_xy = true;",
-        );
-        simpleTable.sdb.spatialLoaded = true;
-      }
+      if (outputGeometry.length) await ensureSpatial(simpleTable);
       const geometryData = new Map(
         outputGeometry.map((key) => [
           key,
@@ -256,7 +278,7 @@ async function executeUpdateWithJS(
           )} BY NAME SELECT ${projection} FROM ${quoteIdentifier(scratch.name)}`,
         );
       }
-      if (batchSize === undefined || inputCount === 0) break;
+      if (finalBatch) break;
     }
 
     if (first) {
@@ -281,6 +303,7 @@ ALTER TABLE ${prefix}.${quoteIdentifier(accumulator)} RENAME TO ${quoteIdentifie
         simpleTable.name,
       )};`,
     );
+    if (changes.length) await updateIndexes(simpleTable, changes);
   } finally {
     await simpleTable.sdb.customQuery(
       `DROP TABLE IF EXISTS ${quoteIdentifier(accumulator)};

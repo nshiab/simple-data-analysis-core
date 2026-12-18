@@ -252,7 +252,7 @@ test("addId rejects differently cased existing columns", async () => {
     await assertRejects(
       () => table.addId("EDGEID").run(),
       Error,
-      'addId() the column "edgeId" already exists',
+      'addId() the column "EDGEID" already exists',
     );
   } finally {
     await sdb.close();

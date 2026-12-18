@@ -9,6 +9,7 @@ import type {
   MaterializedInputSelect,
   TableSchema,
 } from "./pendingOps.ts";
+import updateIndexes from "./updateIndexes.ts";
 import cleanSQL from "./cleanSQL.ts";
 import referencedTables from "./referencedTables.ts";
 import ensureSpatial from "./ensureSpatial.ts";
@@ -176,6 +177,9 @@ async function replayEntries(sdb: SimpleDB, pendingEntries: PendingEntry[]): Pro
         await runOpenSegment();
         executing = table;
         await op.execute();
+        if (table.indexes.length && op.columnChanges) {
+          await updateIndexes(table, [op.columnChanges]);
+        }
         executing = null;
         current = null;
         continue;
@@ -468,6 +472,13 @@ async function executeFused(
         fusedError instanceof Error ? fusedError.message : String(fusedError)
       }`,
     );
+    return;
+  }
+  // A single statement can drop a column and reuse its name. Apply the
+  // changes in order and reconcile the physical index only once.
+  if (table.indexes.length) {
+    const changes = ops.flatMap((op) => op.columnChanges ?? []);
+    if (changes.length) await updateIndexes(table, changes);
   }
 }
 
@@ -488,6 +499,7 @@ async function runStepwise(table: SimpleTable, op: RelationalOp): Promise<void> 
       noClean: true,
     }),
   );
+  if (table.indexes.length && op.columnChanges) await updateIndexes(table, [op.columnChanges]);
 }
 
 async function prepareCte(
@@ -518,14 +530,13 @@ async function describeChain(
   ctes: CompiledCte[],
   spatialRequested: boolean,
 ): Promise<TableSchema> {
-  const select =
-    ctes.length === 0
-      ? `SELECT * FROM ${quoteIdentifier(table.name)}`
-      : `WITH ${ctes
-          .map((c) => `${quoteIdentifier(c.alias)} AS (${c.select}\n)`)
-          .join(", ")} SELECT * FROM ${quoteIdentifier(ctes[ctes.length - 1].alias)}`;
-  const query =
-    ctes.length === 0 ? `DESCRIBE ${quoteIdentifier(table.name)}` : `DESCRIBE ${select}`;
+  // The driver strips a leading U+FEFF from VARCHAR results. Prefix the names
+  // in DESCRIBE only, then remove that prefix before checking for collisions.
+  const source = quoteIdentifier(ctes.at(-1)?.alias ?? table.name);
+  const withClause = ctes.length
+    ? `WITH ${ctes.map((c) => `${quoteIdentifier(c.alias)} AS (${c.select}\n)`).join(", ")} `
+    : "";
+  const query = `DESCRIBE ${withClause}SELECT COLUMNS(*) AS "_\\0" FROM ${source}`;
   const values = ctes.flatMap((cte) => cte.values);
   const options = mergeOptions(table, {
     table: table.name,
@@ -535,8 +546,13 @@ async function describeChain(
     values,
     noClean: true,
   });
+  const readSchema = async () => {
+    const rows = await queryDB(table, query, options);
+    for (const row of rows ?? []) row.column_name = String(row.column_name).slice(1);
+    return extractTypes(rows);
+  };
   try {
-    return extractTypes(await queryDB(table, query, options));
+    return await readSchema();
   } catch (error) {
     // DuckDB may need spatial functions or types to bind an earlier SQL
     // fragment. Retry when a pending operation already requests spatial.
@@ -548,6 +564,6 @@ async function describeChain(
     } catch {
       throw error;
     }
-    return extractTypes(await queryDB(table, query, options));
+    return readSchema();
   }
 }

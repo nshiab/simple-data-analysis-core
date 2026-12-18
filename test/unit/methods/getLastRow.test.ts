@@ -32,3 +32,17 @@ test("should return null when no row matches the condition", async () => {
   expect(data).toStrictEqual(null);
   await sdb.close();
 });
+
+test("getLastRow preserves user row numbers", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const rows = [
+      { rowNumberForGetBottom: 9, rowNumberForGetLastRow: 8 },
+      { rowNumberForGetBottom: 1, rowNumberForGetLastRow: 2 },
+    ];
+    const table = sdb.newTable().loadArray(rows);
+    expect(await table.getLastRow()).toStrictEqual(rows[1]);
+  } finally {
+    await sdb.close();
+  }
+});

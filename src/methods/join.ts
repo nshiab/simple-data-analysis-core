@@ -1,3 +1,5 @@
+import assertNewColumns from "../helpers/assertNewColumns.ts";
+import foldIdentifier from "../helpers/foldIdentifier.ts";
 import quoteIdentifier from "../helpers/quoteIdentifier.ts";
 import type SimpleTable from "../class/SimpleTable.ts";
 import getIdenticalColumns from "../helpers/getIdenticalColumns.ts";
@@ -41,7 +43,6 @@ async function buildJoinSelect(
 ): Promise<string> {
   const leftTableColumns = await leftTable.getColumns();
   const rightTableColumns = await rightTable.getColumns();
-  const identicalColumns = getIdenticalColumns(leftTableColumns, rightTableColumns);
 
   let on: string[] | undefined;
   if (typeof options.on === "string") {
@@ -49,6 +50,7 @@ async function buildJoinSelect(
   } else if (Array.isArray(options.on)) {
     on = options.on;
   } else {
+    const identicalColumns = getIdenticalColumns(leftTableColumns, rightTableColumns);
     if (identicalColumns.length === 0) {
       throw new Error(
         `join() cannot infer a join column because tables ${quoteIdentifier(
@@ -70,30 +72,9 @@ async function buildJoinSelect(
     }
   }
 
-  const identicalColumnsForError = identicalColumns.filter((d) => !on.includes(d));
-  if (identicalColumnsForError.length > 0) {
-    if (identicalColumnsForError.length === 1) {
-      throw new Error(
-        `The tables have columns with identical names (excluding ${on
-          .map((d) => `${quoteIdentifier(d)}`)
-          .join(", ")} used for the join). Rename or remove ${identicalColumnsForError
-          .map((d) => `${quoteIdentifier(d)}`)
-          .join(
-            ", ",
-          )} in one of the two tables before doing the join. If relevant, you can also add it to the on option.`,
-      );
-    } else {
-      throw new Error(
-        `The tables have columns with identical names (excluding ${on
-          .map((d) => `${quoteIdentifier(d)}`)
-          .join(", ")} used for the join). Rename or remove ${identicalColumnsForError
-          .map((d) => `${quoteIdentifier(d)}`)
-          .join(
-            ", ",
-          )} in one of the two tables before doing the join. If relevant, you can also add them to the on option.`,
-      );
-    }
-  }
+  const keys = new Set(on.map(foldIdentifier));
+  const rightOutputs = rightTableColumns.filter((name) => !keys.has(foldIdentifier(name)));
+  assertNewColumns({}, [...leftTableColumns, ...rightOutputs], "join()");
 
   // The right table's copies of the join columns are excluded from the
   // SELECT directly, instead of dropping them with a rewrite after the join.
@@ -114,11 +95,11 @@ async function buildJoinSelect(
   };
   const selectList = [
     ...leftTableColumns.map((d) =>
-      on.includes(d) ? joinColumn(d) : `${quoteIdentifier(leftTable.name)}.${quoteIdentifier(d)}`,
+      keys.has(foldIdentifier(d))
+        ? joinColumn(d)
+        : `${quoteIdentifier(leftTable.name)}.${quoteIdentifier(d)}`,
     ),
-    ...rightTableColumns
-      .filter((d) => !on.includes(d))
-      .map((d) => `${quoteIdentifier(rightTable.name)}.${quoteIdentifier(d)}`),
+    ...rightOutputs.map((d) => `${quoteIdentifier(rightTable.name)}.${quoteIdentifier(d)}`),
   ].join(", ");
 
   return joinQuery(leftTable.name, rightTable.name, on, type, selectList);

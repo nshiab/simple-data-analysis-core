@@ -1,48 +1,46 @@
 import foldIdentifier from "./foldIdentifier.ts";
 import quoteIdentifier from "./quoteIdentifier.ts";
-import type { TableSchema } from "./pendingOps.ts";
 
 /**
- * Throws if any of the target columns already exists in the schema, matching
- * the behavior of the v1 methods that added columns with `ALTER TABLE ADD`
- * (which errored on a duplicate). Without this guard, a `SELECT *, expr AS
- * col` that collides with an existing column is silently renamed to `col_1`
- * by DuckDB, so the operation would appear to succeed while leaving the
- * original column untouched.
+ * Checks proposed output names against the input schema and each other.
+ * Column names are case-insensitive for A–Z only, even when quoted.
+ * Run this check with the schema at the point the operation executes.
  *
- * @param schema - The schema of the operation's input.
- * @param newColumns - The names of the columns the operation adds.
- * @param method - The method name, for the error message (e.g. "cloneColumn()").
- * @param allowInPlace - Columns whose name may already exist because the
- *   operation overwrites them in place rather than adding a new column.
- * @param options.checkDuckDBNameCollisions - Compare names using DuckDB identifier
- *   folding and check for collisions among the new names too.
+ * @example
+ * ```ts
+ * assertNewColumns({ id: "INTEGER" }, ["label", "score"], "classify()");
+ * ```
+ *
+ * @param schema - The columns that must remain available under their current names.
+ * @param newColumns - Names to add in this operation.
+ * @param method - Calling method name, including parentheses.
+ * @returns Nothing. Throws on the first conflicting name.
  */
 export default function assertNewColumns(
-  schema: TableSchema,
+  schema: { [column: string]: string },
   newColumns: string[],
   method: string,
-  allowInPlace: string[] = [],
-  options: { checkDuckDBNameCollisions?: boolean } = {},
 ): void {
-  let used: Set<string> | undefined;
-  if (options.checkDuckDBNameCollisions) {
-    const replaceable = new Set(allowInPlace.map(foldIdentifier));
-    used = new Set(
-      Object.keys(schema)
-        .map(foldIdentifier)
-        .filter((name) => !replaceable.has(name)),
-    );
-  }
+  const existing = new Set(Object.keys(schema).map(foldIdentifier));
+  const outputs = new Map<string, string>();
   for (const column of newColumns) {
-    const name = used === undefined ? column : foldIdentifier(column);
-    if (used?.has(name) ?? (schema[column] !== undefined && !allowInPlace.includes(column))) {
+    if (column.length === 0 || column.includes("\0")) {
       throw new Error(
-        `${method} the column ${quoteIdentifier(
-          column,
-        )} already exists. Remove it first or choose a different name for the new column.`,
+        `${method} invalid column name ${JSON.stringify(column)}. Choose a nonempty name without null characters.`,
       );
     }
-    used?.add(name);
+    const name = foldIdentifier(column);
+    if (existing.has(name)) {
+      throw new Error(
+        `${method} the column ${quoteIdentifier(column)} already exists. Choose a different name or remove the existing column first with removeColumns().`,
+      );
+    }
+    const duplicate = outputs.get(name);
+    if (duplicate !== undefined) {
+      throw new Error(
+        `${method} output columns ${quoteIdentifier(duplicate)} and ${quoteIdentifier(column)} refer to the same column. Choose distinct output names.`,
+      );
+    }
+    outputs.set(name, column);
   }
 }
