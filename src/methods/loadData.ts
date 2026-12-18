@@ -18,8 +18,7 @@ export default function loadData(
 ) {
   files = Array.isArray(files) ? [...files] : files;
   options = structuredClone(options);
-  // Building the SELECT doesn't need the database, so invalid arguments
-  // (like the columns option with an Excel file) throw at call time.
+  // Validate arguments now and defer any file inspection until the queue runs.
   const sources = stringToArray(files);
   const select = loadDataSelect(sources, options);
 
@@ -30,8 +29,11 @@ export default function loadData(
     parameters: { files, options },
     rawSQL: options.conditions === undefined ? undefined : [options.conditions],
     schema: knownSourceSchema(sources, options),
-    buildSelect: () =>
-      typeof select === "string" ? select : buildParquetSelect(simpleTable, files, options, select),
+    buildSelect: () => {
+      if (typeof select === "string") return select;
+      if (typeof select === "function") return select(simpleTable);
+      return buildParquetSelect(simpleTable, files, options, select);
+    },
   });
 }
 
@@ -67,6 +69,9 @@ function knownSourceSchema(
 
 export function loadDataQuery(table: string, files: string[], options: LoadDataOptions = {}) {
   const select = loadDataSelect(files, options);
+  if (typeof select === "function") {
+    throw new Error("Excel skip requires the queued loadData() method.");
+  }
   if (typeof select !== "string") {
     throw new Error("Parquet column types require the queued loadData() method.");
   }
@@ -75,7 +80,10 @@ export function loadDataQuery(table: string, files: string[], options: LoadDataO
 
 type ParquetSelect = { scan: string; overrides: [string, string][]; limit: string };
 
-function loadDataSelect(files: string[], options: LoadDataOptions): string | ParquetSelect {
+function loadDataSelect(
+  files: string[],
+  options: LoadDataOptions,
+): string | ParquetSelect | ((table: SimpleTable) => Promise<string>) {
   if (Object.values(options.columnTypes ?? {}).some((type) => /^\s*geometry\b/i.test(type))) {
     throw new Error(
       "Geometry column types are not supported by loadData(). Use loadGeoData() instead.",
@@ -183,20 +191,59 @@ function loadDataSelect(files: string[], options: LoadDataOptions): string | Par
         : "";
 
     const sheet = options.sheet ? `, sheet=${parseValue(options.sheet)}` : "";
-    const range = options.range !== undefined ? `, range=${parseValue(options.range)}` : "";
-    const stopAtEmpty =
-      typeof options.stopAtEmpty === "boolean"
-        ? `, stop_at_empty=${String(options.stopAtEmpty).toUpperCase()}`
-        : "";
-    const emptyAsVarchar =
-      typeof options.emptyAsVarchar === "boolean"
-        ? `, empty_as_varchar=${String(options.emptyAsVarchar).toUpperCase()}`
-        : "";
-
-    return `SELECT ${selectColumns} FROM read_xlsx(${parseValue(files[0])}${sheet}${header}${allText}${range}${stopAtEmpty}${emptyAsVarchar})${conditions}${limit}`;
+    const source = `${parseValue(files[0])}${sheet}`;
+    const select = (range = "") =>
+      `SELECT * FROM read_xlsx(${source}${header}${allText}${range})${conditions}${limit}`;
+    const skip = options.skip ?? 0;
+    if (skip === 0) return select();
+    if (!Number.isInteger(skip) || skip < 0 || skip >= 1_048_576) {
+      throw new Error("loadData() Excel skip must be an integer between 0 and 1048575.");
+    }
+    return async (table) => {
+      const range = await excelRange(table, source, skip + 1, { files, options });
+      return select(`, range=${parseValue(range)}, stop_at_empty=TRUE`);
+    };
   } else {
     throw unsupportedFileTypeError(files[0], options.fileType, fileExtension);
   }
+}
+
+async function excelRange(
+  table: SimpleTable,
+  source: string,
+  row: number,
+  parameters: { files: string[]; options: LoadDataOptions },
+): Promise<string> {
+  // With header=false, DuckDB names the cells by Excel column letter.
+  // LIMIT 1 on an open-ended range lets DuckDB stop early. A range ending
+  // on the same row can still scan the whole worksheet. Widen only if the
+  // first run could continue or the table starts farther right. Start with
+  // 128 columns and fall back to Excel’s last column (XFD) for wide sheets.
+  for (const end of ["DX", "AZZ", "XFD"]) {
+    const rows = await queryDB(
+      table,
+      `SELECT * FROM read_xlsx(${source}, header=FALSE, all_varchar=TRUE, range='A${row}:${end}', stop_at_empty=TRUE) LIMIT 1`,
+      mergeOptions(table, {
+        table: table.name,
+        method: "loadData()",
+        parameters,
+        returnData: true,
+        noClean: true,
+      }),
+    );
+    let first = "";
+    let last = "";
+    for (const [column, value] of Object.entries(rows?.[0] ?? {})) {
+      if (value === null || value === "") {
+        if (first) return `${first}${row}:${last}`;
+        continue;
+      }
+      first ||= column;
+      last = column;
+    }
+    if (end === "XFD" && first) return `${first}${row}:${last}`;
+  }
+  throw new Error(`loadData() found no data in Excel row ${row}. Check the skip option and sheet.`);
 }
 
 async function buildParquetSelect(
