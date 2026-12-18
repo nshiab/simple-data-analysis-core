@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.38**](../../index.md)
+[**Simple Data Analysis Core v2.1.39**](../../index.md)
 
 ***
 

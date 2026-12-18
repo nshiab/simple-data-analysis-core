@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.38**](../../index.md)
+[**Simple Data Analysis Core v2.1.39**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **reachable**(`sourceColumn`, `targetColumn`, `startNodes`, `options?`): [`SimpleTable`](../SimpleTable.md)
 
-Defined in: [src/class/SimpleTable.ts:3358](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L3358)
+Defined in: [src/class/SimpleTable.ts:3364](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L3364)
 
 Finds all nodes you can reach from one or more starting nodes, following
 one or more connections. The `direction` option lets you follow

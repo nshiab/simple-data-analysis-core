@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.38**](../../index.md)
+[**Simple Data Analysis Core v2.1.39**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **round**(`columns`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:6064](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6064)
+Defined in: [src/class/SimpleTable.ts:6070](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6070)
 
 Rounds numeric values in specified columns.
 

@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.38**](../../index.md)
+[**Simple Data Analysis Core v2.1.39**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **repeatRows**(`column`, `options?`): `this`
 
-Defined in: [src/class/SimpleTable.ts:5977](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L5977)
+Defined in: [src/class/SimpleTable.ts:5983](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L5983)
 
 Repeats rows based on the values in a column.
 

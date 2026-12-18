@@ -1,4 +1,4 @@
-[**Simple Data Analysis Core v2.1.38**](../../index.md)
+[**Simple Data Analysis Core v2.1.39**](../../index.md)
 
 ***
 
@@ -8,7 +8,7 @@
 
 > **nest**(`column`, `by`): `this`
 
-Defined in: [src/class/SimpleTable.ts:6018](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.38/src/class/SimpleTable.ts#L6018)
+Defined in: [src/class/SimpleTable.ts:6024](https://github.com/nshiab/simple-data-analysis-core/blob/v2.1.39/src/class/SimpleTable.ts#L6024)
 
 Collects a column's values into one DuckDB list per group.
 
