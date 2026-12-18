@@ -26,15 +26,13 @@ export default function splitSpread(
       kind: "fusable",
       method: "splitSpread()",
       parameters,
-      needsSchema: false,
+      startsNewSegment: true,
+      needsSchema: true,
       values,
-      buildSelect: () => ({
-        prepareSelect: async (input) => {
-          // Finish earlier operations before checking names or composing later filters.
-          assertNewColumns(await simpleTable.getTypes(), newColumns, "splitSpread()");
-          return splitSpreadSelect(input, column, newColumns);
-        },
-      }),
+      buildSelect: (input, schema) => {
+        assertNewColumns(schema, newColumns, "splitSpread()");
+        return splitSpreadSelect(input, column, newColumns);
+      },
     });
     return;
   }

@@ -99,9 +99,9 @@ export default async function flushAllTables(sdb: SimpleDB): Promise<void> {
 /**
  * An open run of consecutive fusable operations on one table, accumulated
  * while the flush walks the program-order replay. A segment closes when the
- * replay moves to another table, reaches a barrier or dependency through
- * user-supplied SQL, or reaches the end. Keeping only contiguous operations
- * together preserves database-wide failure order.
+ * replay moves to another table, reaches a barrier or a step that requires
+ * all earlier writes, encounters a dependency through user-supplied SQL, or
+ * ends. Keeping contiguous steps together preserves database-wide failure order.
  */
 type Segment = {
   table: SimpleTable;
@@ -167,7 +167,10 @@ async function replayEntries(sdb: SimpleDB, pendingEntries: PendingEntry[]): Pro
       current = entry;
       const { table, op } = entry;
 
-      if (open !== null && open.table !== table) {
+      if (
+        open !== null &&
+        (open.table !== table || (op.kind === "fusable" && op.startsNewSegment))
+      ) {
         await runOpenSegment();
       }
 

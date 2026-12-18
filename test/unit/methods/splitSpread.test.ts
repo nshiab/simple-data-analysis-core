@@ -247,6 +247,24 @@ test("should report an earlier conversion error even if a later filter excludes 
   }
 });
 
+test("a seeded sample after a non-strict split keeps the CSV projection in the scan", async () => {
+  const sdb = new SimpleDB();
+  try {
+    // key2 contains "coucou" and cannot be read as an integer. The scan should skip it.
+    const data = await sdb
+      .newTable()
+      .loadData("test/data/files/data.csv", { columnTypes: { key2: "INTEGER" } })
+      .selectColumns(["key1"])
+      .splitSpread("key1", "i", ["first", "second"], { strict: false })
+      .sample(1, { seed: 42 })
+      .getData();
+
+    expect(data).toStrictEqual([{ key1: "8", first: "8", second: "" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should check non-strict split targets after a rename and before a projection", async () => {
   const sdb = new SimpleDB();
   try {

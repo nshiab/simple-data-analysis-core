@@ -63,6 +63,12 @@ export type FusableOp = ColumnOperation & {
    */
   rawSQL?: string[];
   /**
+   * Finish all earlier steps together before planning this operation and its
+   * successors. Later requirements must not force an earlier source to run
+   * separately from its projections.
+   */
+  startsNewSegment?: boolean;
+  /**
    * Whether the operation's fused segment must be rooted in a materialized
    * table rather than an external source. Used when DuckDB's source execution
    * shape affects an observable result such as deterministic sampled-row
