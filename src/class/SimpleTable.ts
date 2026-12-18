@@ -594,6 +594,12 @@ export default class SimpleTable extends Simple {
    *   })
    *   .log();
    * ```
+   *
+   * @example
+   * ```ts
+   * // Use row 5 of the Orders sheet as the header.
+   * await table.loadData("./report.xlsx", { sheet: "Orders", skip: 4 }).log();
+   * ```
    * @param files - The path(s) or URL(s) of the file(s) containing the data to be loaded.
    * @param options - An optional object with configuration options:
    * @param options.fileType - The type of file to load ("csv", "dsv", "json", "parquet", "excel"). Defaults to being inferred from the file extension.
@@ -604,10 +610,10 @@ export default class SimpleTable extends Simple {
    * @param options.unifyColumns - A boolean indicating whether to unify columns across multiple files when their structures differ. Missing columns will be filled with `NULL` values. Defaults to `false`.
    * @param options.columnTypes - Maps column names to their expected data types. Excel ignores this option. Use `loadGeoData()` for geometry types.
    * @param options.columns - An array of column names to load. A nonempty array keeps only the listed columns, which can reduce memory usage and improve load times. Combining a nonempty list with Excel files throws an error. If an invalid column name is provided, DuckDB will throw its native error. An empty array behaves the same as omitting the option (loads all columns).
-   * @param options.header - A boolean indicating whether the file has a header row. Applicable to CSV files. Defaults to `true`.
-   * @param options.allText - A boolean indicating whether all columns should be treated as text. Applicable to CSV files. Defaults to `false`.
+   * @param options.header - Use the first row after skipping as column names. Applies to CSV, DSV, and Excel files. Defaults to `true`.
+   * @param options.allText - Read all columns as text. Applies to CSV, DSV, and Excel files. Defaults to `false`.
    * @param options.delim - The delimiter used in the file. Applicable to CSV and DSV files. By default, the delimiter is inferred.
-   * @param options.skip - The number of lines to skip at the beginning of the file. Applicable to CSV files. Defaults to `0`.
+   * @param options.skip - The number of rows to skip before reading the header or data. Applies to CSV, DSV, and Excel files. Defaults to `0`. For Excel files, reading stops at the first completely empty row.
    * @param options.nullPadding - If `true`, when a row has fewer columns than expected, the remaining columns on the right will be padded with `NULL` values. Defaults to `false`.
    * @param options.ignoreErrors - If `true`, parsing errors encountered will be ignored, and rows with errors will be skipped. Defaults to `false`.
    * @param options.compression - The compression type of the file. Applicable to CSV files. Defaults to `none`.
@@ -630,11 +636,11 @@ export default class SimpleTable extends Simple {
       unifyColumns?: boolean;
       columnTypes?: { [key: string]: string };
       columns?: string[];
-      // csv options
       header?: boolean;
       allText?: boolean;
-      delim?: string;
       skip?: number;
+      // csv options
+      delim?: string;
       nullPadding?: boolean;
       ignoreErrors?: boolean;
       compression?: "none" | "gzip" | "zstd";

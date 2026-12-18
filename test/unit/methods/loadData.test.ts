@@ -518,7 +518,7 @@ test.skipIf(process.env.CI === "true")("should load data from a fetched csv file
   ]);
   await sdb.close();
 });
-test("should load data from a csv file after skypping some lines at the top", async () => {
+test("should load data from a csv file after skipping some lines at the top", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
   table.loadData(["test/data/files/dataExtraLines.csv"], {
@@ -909,6 +909,126 @@ test("should load data from a xlsx file", async () => {
   ]);
   await sdb.close();
 });
+
+test("Excel skip starts at the header below title rows and stops at a blank row", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/output/owner's report.xlsx";
+    const options = { sheet: "Orders", skip: 4 };
+    await sdb.customQuery("INSTALL excel; LOAD excel;");
+    await sdb.customQuery(`
+      COPY (SELECT * FROM (VALUES
+        ('Report', NULL, NULL),
+        ('Source', NULL, NULL),
+        ('Date', NULL, NULL),
+        (NULL, NULL, NULL),
+        (NULL, 'Item', 'Category'),
+        (NULL, 'Apple', 'Fruit'),
+        (NULL, 'Pear', 'Fruit'),
+        (NULL, NULL, NULL),
+        (NULL, 'Total', '2')
+      ) AS t(note, item, category)) TO 'test/output/owner''s report.xlsx'
+      (FORMAT XLSX, HEADER FALSE, SHEET 'Orders')
+    `);
+    const table = sdb.newTable().loadData(file, options);
+    options.skip = 0;
+    expect(await table.getData()).toStrictEqual([
+      { Item: "Apple", Category: "Fruit" },
+      { Item: "Pear", Category: "Fruit" },
+    ]);
+    expect(
+      await sdb
+        .newTable()
+        .loadData(file, {
+          sheet: "Orders",
+          skip: 4,
+          conditions: "Item = 'Pear'",
+          limit: 1,
+        })
+        .selectColumns("Category")
+        .getData(),
+    ).toStrictEqual([{ Category: "Fruit" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("Excel skip respects the selected sheet, header and allText", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/data/files/populations-two-sheets.xlsx";
+    const sheet = "provinces";
+    const rows = await sdb
+      .newTable()
+      .loadData(file, {
+        sheet,
+        skip: 1,
+        header: false,
+        allText: true,
+      })
+      .getData();
+    expect(rows.map(Object.values)).toStrictEqual([
+      ["Quebec", "8.0"],
+      ["Ontario", "15.0"],
+      ["British Columbia", "5.0"],
+    ]);
+    const numeric = await sdb
+      .newTable()
+      .loadData(file, { sheet, skip: 1, header: false })
+      .getData();
+    expect(Object.values(numeric[0])).toStrictEqual(["Quebec", 8]);
+    const zero = await sdb.newTable().loadData(file, { sheet, skip: 0 }).getData();
+    expect(zero).toStrictEqual(await sdb.newTable().loadData(file, { sheet }).getData());
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("Excel skip finds headers beyond the first 128 columns", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("INSTALL excel; LOAD excel;");
+    const columns = Array.from({ length: 130 }, (_, i) => `'h${i}'`).join(", ");
+    const data = Array.from({ length: 130 }, (_, i) => `'v${i}'`).join(", ");
+    await sdb.customQuery(
+      `COPY (VALUES (${columns}), (${data})) TO 'test/output/wide.xlsx' (FORMAT XLSX, HEADER TRUE)`,
+    );
+    const rows = await sdb.newTable().loadData("test/output/wide.xlsx", { skip: 1 }).getData();
+    expect(Object.keys(rows[0])).toHaveLength(130);
+    expect(rows[0].h129).toBe("v129");
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("Excel skip reads the first contiguous table when headers have a gap", async () => {
+  const sdb = new SimpleDB();
+  try {
+    await sdb.customQuery("INSTALL excel; LOAD excel;");
+    await sdb.customQuery(`
+      COPY (VALUES ('Report', NULL, NULL), ('Item', NULL, 'Notes'), ('Apple', NULL, 'Local'))
+      TO 'test/output/gap.xlsx' (FORMAT XLSX, HEADER FALSE)
+    `);
+    const rows = await sdb.newTable().loadData("test/output/gap.xlsx", { skip: 1 }).getData();
+    expect(rows).toStrictEqual([{ Item: "Apple" }]);
+  } finally {
+    await sdb.close();
+  }
+});
+
+test("Excel skip rejects invalid counts and a missing start row", async () => {
+  const sdb = new SimpleDB();
+  try {
+    const file = "test/data/files/populations-one-sheet.xlsx";
+    for (const skip of [-1, 0.5, NaN, Infinity, 1048576]) {
+      expect(() => sdb.newTable().loadData(file, { skip })).toThrow(/skip/);
+    }
+    await expect(sdb.newTable().loadData(file, { skip: 10 }).run()).rejects.toThrow(/row 11/);
+  } finally {
+    await sdb.close();
+  }
+});
+
 test("should load data from a specific sheet in an xlsx file", async () => {
   const sdb = new SimpleDB();
   const table = sdb.newTable();
